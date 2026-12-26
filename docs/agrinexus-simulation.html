@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriNexus — Interactive Rule-Based System Simulation</title>
+<style>
+  :root {
+    --bg: #f3f6f1;
+    --surface: #ffffff;
+    --surface-alt: #f8faf7;
+    --border: #d5e0d4;
+    --border-strong: #b6c9b4;
+    --text: #1c2820;
+    --muted: #526356;
+    --forest: #1b4332;
+    --forest-2: #2d6a4f;
+    --forest-soft: #e6f2ea;
+    --leaf: #40916c;
+    --accent: #2c6e41;
+    --low: #2f7d57;
+    --mod: #c98a1c;
+    --high: #d15a24;
+    --crit: #a92828;
+    --warn-bg: #fff6e5;
+    --warn-border: #ecc169;
+    --info-bg: #edf4ff;
+    --info-border: #a9c4eb;
+    --err-bg: #fdecec;
+    --err-border: #e39b9b;
+    --radius: 10px;
+    --shadow: 0 2px 8px rgba(20, 45, 28, 0.06);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(120deg, #163728 0%, #1f4d2e 60%, #2d6a4f 100%);
+    color: #fff;
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.28);
+    display: grid; place-items: center; font-size: 21px;
+  }
+  .brand h1 { margin: 0; font-size: 19px; letter-spacing: 0.2px; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: #cde2d3; }
+  .header-stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .stat-pill {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .stat-pill.live { background: #2e8b57; border-color: #6bc793; font-weight: 600; }
+
+  /* Tabs */
+  .tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    position: sticky;
+    top: 68px;
+    z-index: 30;
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { color: var(--forest); background: var(--surface-alt); }
+  .tab-btn.active { color: var(--forest); border-bottom-color: var(--forest-2); }
+  .tab-count {
+    display: inline-block; margin-left: 5px; font-size: 11px;
+    background: var(--forest-soft); color: var(--forest);
+    padding: 1px 6px; border-radius: 999px;
+  }
+
+  /* Layout */
+  .container { max-width: 1420px; margin: 0 auto; padding: 16px 18px 40px; }
+  .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+  .tab-panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--forest); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .subtle { color: var(--muted); font-size: 12.5px; }
+
+  /* Pipeline Strip */
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(110px, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+  }
+  .pipe-step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    position: relative;
+    transition: all 0.25s ease;
+  }
+  .pipe-step .step-num { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .pipe-step .step-name { font-size: 12.5px; font-weight: 700; color: var(--text); margin: 2px 0; }
+  .pipe-step .step-meta { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .pipe-step.running { border-color: var(--leaf); background: var(--forest-soft); box-shadow: 0 0 0 2px rgba(64,145,108,0.18); }
+  .pipe-step.done { border-color: #77b28f; background: #f2f9f4; }
+  .pipe-step.error { border-color: var(--crit); background: var(--err-bg); }
+
+  /* Two-column analyzer */
+  .analysis-grid { display: grid; grid-template-columns: 400px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .analysis-grid { grid-template-columns: 1fr; } .pipeline { grid-template-columns: repeat(4, 1fr); } }
+
+  /* Forms */
+  .field { margin-bottom: 10px; }
+  .field label { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: #2b3c30; margin-bottom: 4px; }
+  .field label span.hint { font-weight: 400; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--border-strong);
+    border-radius: 6px; font-family: inherit; font-size: 13px; background: #fff; color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--forest-2); box-shadow: 0 0 0 2px rgba(45,106,79,0.14); }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .range-wrap { display: flex; gap: 8px; align-items: center; }
+  .range-wrap input[type="range"] { flex: 1; accent-color: var(--forest-2); }
+  .range-wrap input[type="number"] { width: 78px; }
+
+  /* Presets */
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip {
+    background: var(--forest-soft);
+    color: var(--forest);
+    border: 1px solid #c3dbc9;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .chip:hover { background: #d5eadd; border-color: var(--forest-2); }
+
+  /* Symptom list */
+  .symptom-box {
+    max-height: 250px; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px; background: var(--surface-alt);
+  }
+  .symptom-item {
+    display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px;
+    border-radius: 5px; cursor: pointer; font-size: 12.5px;
+  }
+  .symptom-item:hover { background: #eaf2eb; }
+  .symptom-item input { margin-top: 2px; accent-color: var(--forest-2); }
+  .symptom-part { font-size: 10.5px; background: #e3ece4; color: #36523d; padding: 1px 6px; border-radius: 999px; margin-left: auto; white-space: nowrap; }
+
+  /* Buttons */
+  .btn {
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    padding: 7px 13px; border-radius: 7px; font-weight: 600; font-size: 13px;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .btn:hover { background: var(--surface-alt); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #225833; }
+  .btn-danger { color: var(--crit); border-color: #e3b2b2; }
+  .btn-danger:hover { background: var(--err-bg); }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Badges */
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; color: #fff; letter-spacing: 0.25px;
+  }
+  .sev-LOW { background: var(--low); }
+  .sev-MODERATE { background: var(--mod); }
+  .sev-HIGH { background: var(--high); }
+  .sev-CRITICAL { background: var(--crit); }
+  .cat-tag {
+    display: inline-block; padding: 2px 7px; border-radius: 6px;
+    font-size: 10.5px; font-weight: 700; background: #eaf0eb; color: #2d4c36;
+  }
+  .status-MATCHED { background: #d9f2e1; color: #16592e; }
+  .status-REQUIRED_FAILED { background: #fde6e6; color: #8c2020; }
+  .status-BELOW_THRESHOLD { background: #fff3d6; color: #8a5b00; }
+  .status-CROP_FILTERED { background: #e8edf2; color: #3c4d5e; }
+  .status-INACTIVE { background: #efefef; color: #666; }
+  .status-NO_MATCH { background: #f2ebe6; color: #6e4527; }
+
+  /* Result cards */
+  .result-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 15px;
+    background: #fff;
+    margin-bottom: 11px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+  .result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .result-title { font-size: 15.5px; font-weight: 700; color: #163728; margin: 0; }
+  .score-bar-wrap { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; }
+  .score-track { flex: 1; height: 10px; background: #e5ece6; border-radius: 999px; overflow: hidden; max-width: 280px; }
+  .score-fill { height: 100%; border-radius: 999px; transition: width 0.45s cubic-bezier(.22,.8,.36,1); background: linear-gradient(90deg, #40916c, #1b4332); }
+  .score-fill.high { background: linear-gradient(90deg, #f08a4b, #c93b2b); }
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  @media (max-width: 720px) { .result-grid { grid-template-columns: 1fr; } }
+  .info-block { background: var(--surface-alt); border: 1px solid #e1e8e0; border-radius: 7px; padding: 8px 10px; font-size: 12.5px; }
+  .info-block strong { display: block; color: var(--forest); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 2px; }
+
+  details.breakdown { margin-top: 9px; border-top: 1px dashed var(--border); padding-top: 7px; }
+  details.breakdown summary { cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--forest-2); }
+  .cond-row {
+    display: grid; grid-template-columns: 78px 1fr auto; gap: 8px; align-items: center;
+    font-size: 12px; padding: 4px 6px; border-radius: 5px; margin-top: 4px;
+    font-family: var(--mono); background: #f8faf8;
+  }
+  .cond-row.ok { background: #ecf8f0; color: #16542b; }
+  .cond-row.miss { background: #fdf0f0; color: #7e2525; }
+
+  /* Alert boxes */
+  .alert-box { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; }
+  .err-box { background: var(--err-bg); border: 1px solid var(--err-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; color: #8c2020; font-weight: 600; }
+  .disclaimer-box { background: var(--info-bg); border: 1px solid var(--info-border); border-radius: 8px; padding: 9px 12px; margin-top: 10px; font-size: 12px; color: #284160; }
+
+  /* Crop Optimal Gauge */
+  .gauge-card { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; font-size: 12px; }
+  .gauge-track { position: relative; height: 8px; background: #dde6de; border-radius: 999px; margin: 5px 0 3px; }
+  .gauge-optimal { position: absolute; top: 0; bottom: 0; background: #81c79c; border-radius: 999px; }
+  .gauge-marker { position: absolute; top: -4px; width: 4px; height: 16px; background: #163728; border-radius: 2px; transform: translateX(-50%); }
+  .gauge-marker.out { background: #b92d2d; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e7eee7; vertical-align: top; }
+  th { background: #eef4ee; color: var(--forest); font-weight: 700; position: sticky; top: 0; }
+  tr:hover td { background: #f8fbf8; }
+  tr.selected td { background: #e6f2ea !important; }
+  code, pre { font-family: var(--mono); }
+  pre.json-box {
+    background: #14221b; color: #d8f0df; padding: 11px 13px; border-radius: 8px;
+    overflow: auto; max-height: 290px; font-size: 11.8px; line-height: 1.42; margin: 6px 0 0;
+  }
+
+  /* Architecture Diagram */
+  .arch-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+  @media (max-width: 960px) { .arch-grid { grid-template-columns: 1fr; } }
+  .layer-node {
+    border: 2px solid var(--border-strong); border-radius: 10px; padding: 11px 14px;
+    background: #fff; cursor: pointer; transition: all 0.15s ease; margin-bottom: 8px;
+  }
+  .layer-node:hover { border-color: var(--forest-2); transform: translateX(2px); }
+  .layer-node.active { border-color: var(--forest); background: var(--forest-soft); box-shadow: var(--shadow); }
+  .layer-node h4 { margin: 0 0 2px; color: var(--forest); font-size: 14px; display: flex; justify-content: space-between; }
+  .layer-node p { margin: 0; font-size: 12px; color: var(--muted); }
+  .arrow-down { text-align: center; color: var(--forest-2); font-size: 16px; line-height: 1; margin: -3px 0 5px; font-weight: 700; }
+
+  .crop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .crop-card { border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; background: #fff; }
+  .crop-card h4 { margin: 0; font-size: 14.5px; color: var(--forest); }
+  .crop-card .sci { font-style: italic; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .toolbar select, .toolbar input { width: auto; min-width: 150px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 30, 20, 0.45);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; max-width: 680px; width: 100%;
+    max-height: 90vh; overflow-y: auto; padding: 18px 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+  }
+  .cond-builder-row { display: grid; grid-template-columns: 1.2fr 0.8fr 1.2fr 0.8fr 0.6fr auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+  @media (max-width: 680px) { .cond-builder-row { grid-template-columns: 1fr 1fr; } }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 10px 13px; }
+  .kpi .k-val { font-size: 22px; font-weight: 800; color: var(--forest); }
+  .kpi .k-lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+  .muted-empty { padding: 26px; text-align: center; color: var(--muted); background: var(--surface-alt); border: 1px dashed var(--border-strong); border-radius: 9px; }
+  .footer-note { text-align: center; color: var(--muted); font-size: 11.5px; margin-top: 22px; }
+  .text-mono { font-family: var(--mono); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="brand">
+    <div class="brand-logo">🌱</div>
+    <div>
+      <h1>AgriNexus — Interactive System Simulation</h1>
+      <p>Deterministic, Rule-Based Agricultural Problem Analysis &amp; Advisory Platform (Java 17 · Spring Boot · Flyway · JavaFX)</p>
+    </div>
+  </div>
+  <div class="header-stats">
+    <span class="stat-pill" id="stat-crops">8 Crops</span>
+    <span class="stat-pill" id="stat-symptoms">22 Symptoms</span>
+    <span class="stat-pill" id="stat-rules">21 Rules</span>
+    <span class="stat-pill" id="stat-history">0 Analyses</span>
+    <span class="stat-pill live">● Offline Simulation Ready</span>
+  </div>
+</header>
+
+<nav class="tabs" id="main-tabs">
+  <button class="tab-btn active" data-tab="analyzer">1. Live Analysis Simulator</button>
+  <button class="tab-btn" data-tab="trace">2. Rule Engine Trace <span class="tab-count" id="tab-trace-count">21</span></button>
+  <button class="tab-btn" data-tab="rules">3. Knowledge Rules (CRUD) <span class="tab-count" id="tab-rules-count">21</span></button>
+  <button class="tab-btn" data-tab="catalog">4. Crops &amp; Symptoms</button>
+  <button class="tab-btn" data-tab="architecture">5. Architecture, API &amp; DB</button>
+  <button class="tab-btn" data-tab="history">6. Analysis History <span class="tab-count" id="tab-hist-count">0</span></button>
+</nav>
+
+<main class="container">
+
+  <!-- ===================== TAB 1: LIVE ANALYZER ===================== -->
+  <section class="tab-panel active" id="tab-analyzer">
+    <div class="pipeline" id="pipeline">
+      <div class="pipe-step" data-step="0"><div class="step-num">Step 1</div><div class="step-name">User Input</div><div class="step-meta" id="p-meta-0">waiting</div></div>
+      <div class="pipe-step" data-step="1"><div class="step-num">Step 2</div><div class="step-name">Validation</div><div class="step-meta" id="p-meta-1">rules ready</div></div>
+      <div class="pipe-step" data-step="2"><div class="step-num">Step 3</div><div class="step-name">Crop Filter</div><div class="step-meta" id="p-meta-2">active rules</div></div>
+      <div class="pipe-step" data-step="3"><div class="step-num">Step 4</div><div class="step-name">Rule Eval</div><div class="step-meta" id="p-meta-3">gate + weight</div></div>
+      <div class="pipe-step" data-step="4"><div class="step-num">Step 5</div><div class="step-name">Scoring &amp; Rank</div><div class="step-meta" id="p-meta-4">min 30.0%</div></div>
+      <div class="pipe-step" data-step="5"><div class="step-num">Step 6</div><div class="step-name">Alerts &amp; Advice</div><div class="step-meta" id="p-meta-5">pH / temp</div></div>
+      <div class="pipe-step" data-step="6"><div class="step-num">Step 7</div><div class="step-name">Persist History</div><div class="step-meta" id="p-meta-6">local log</div></div>
+    </div>
+
+    <div class="analysis-grid">
+      <!-- Left Inputs -->
+      <div class="card">
+        <div class="card-title">
+          <span>Field &amp; Environmental Inputs</span>
+          <button class="btn btn-sm" id="btn-clear-form">Clear</button>
+        </div>
+
+        <div class="subtle" style="margin-bottom:5px;font-weight:600;">Quick Test Scenarios:</div>
+        <div class="presets" id="presets"></div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="in-crop">Crop</label>
+            <select id="in-crop"></select>
+          </div>
+          <div class="field">
+            <label for="in-stage">Growth Stage</label>
+            <select id="in-stage">
+              <option value="ANY">ANY</option>
+              <option value="SEEDLING">SEEDLING</option>
+              <option value="VEGETATIVE">VEGETATIVE</option>
+              <option value="FLOWERING">FLOWERING</option>
+              <option value="FRUITING">FRUITING</option>
+              <option value="MATURATION">MATURATION</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="in-texture">Soil Texture</label>
+            <select id="in-texture">
+              <option value="ANY">ANY</option>
+              <option value="SANDY">SANDY</option>
+              <option value="LOAMY">LOAMY</option>
+              <option value="CLAY">CLAY</option>
+              <option value="SILT">SILT</option>
+              <option value="PEATY">PEATY</option>
+              <option value="CHALKY">CHALKY</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="in-threshold">Min Threshold % <span class="hint">config</span></label>
+            <input type="number" id="in-threshold" min="0" max="100" step="5" value="30">
+          </div>
+        </div>
+
+        <div id="crop-gauge-box" class="gauge-card" style="display:none;"></div>
+
+        <div class="field">
+          <label for="in-ph">Soil pH <span class="hint">0.0 – 14.0 (blank = omit)</span></label>
+          <div class="range-wrap">
+            <input type="range" id="rg-ph" min="0" max="14" step="0.1" value="6.5">
+            <input type="number" id="in-ph" min="-1" max="15" step="0.1" placeholder="e.g. 6.2">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="in-moisture">Soil Moisture (%) <span class="hint">0 – 100</span></label>
+          <div class="range-wrap">
+            <input type="range" id="rg-moisture" min="0" max="100" step="1" value="50">
+            <input type="number" id="in-moisture" min="-5" max="105" step="1" placeholder="e.g. 55">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="in-temp">Temperature (°C) <span class="hint">-30 – 60</span></label>
+          <div class="range-wrap">
+            <input type="range" id="rg-temp" min="-30" max="60" step="0.5" value="22">
+            <input type="number" id="in-temp" min="-40" max="70" step="0.5" placeholder="e.g. 22">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="in-humidity">Humidity (%) <span class="hint">0 – 100</span></label>
+          <div class="range-wrap">
+            <input type="range" id="rg-humidity" min="0" max="100" step="1" value="60">
+            <input type="number" id="in-humidity" min="-5" max="105" step="1" placeholder="e.g. 75">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="in-symptom-search">Observed Symptoms <span class="hint" id="selected-sym-count">0 selected</span></label>
+          <input type="text" id="in-symptom-search" placeholder="Search symptoms by name, code, or plant part..." style="margin-bottom:6px;">
+          <div class="symptom-box" id="symptom-list"></div>
+        </div>
+
+        <div class="field">
+          <label for="in-notes">Field Notes <span class="hint">optional, max 1000 chars</span></label>
+          <textarea id="in-notes" rows="2" maxlength="1000" placeholder="Optional observations (e.g., Field A north corner)..."></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" style="flex:1;" id="btn-analyze">▶ Run Rule Analysis</button>
+          <button class="btn" id="btn-save-history">Log to History</button>
+        </div>
+        <div class="subtle" style="margin-top:6px;">Auto-evaluates live as you adjust inputs; click <strong>Run Rule Analysis</strong> to animate the pipeline and persist to history.</div>
+      </div>
+
+      <!-- Right Results -->
+      <div>
+        <div class="card" id="results-card">
+          <div class="card-title">
+            <span id="report-heading">Analysis Report</span>
+            <div class="btn-row">
+              <button class="btn btn-sm" id="btn-toggle-json">Show REST JSON</button>
+              <button class="btn btn-sm" id="btn-goto-trace">Inspect All 21 Rules</button>
+            </div>
+          </div>
+          <div id="validation-area"></div>
+          <div id="report-alerts"></div>
+          <div id="report-matches"></div>
+          <div id="report-warnings"></div>
+          <div id="report-disclaimer"></div>
+        </div>
+
+        <div class="card" id="json-inspector" style="display:none; margin-top:14px;">
+          <div class="card-title"><span>Live REST API Contract Preview</span><span class="cat-tag">POST /api/v1/analysis</span></div>
+          <div class="row-2" style="gap:12px;">
+            <div>
+              <div class="subtle"><strong>Request Payload (<code>AnalysisApiRequest</code>)</strong></div>
+              <pre class="json-box" id="json-request"></pre>
+            </div>
+            <div>
+              <div class="subtle"><strong>Response Payload (<code>AnalysisReport</code>)</strong></div>
+              <pre class="json-box" id="json-response"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: RULE ENGINE TRACE ===================== -->
+  <section class="tab-panel" id="tab-trace">
+    <div class="kpi-row" id="trace-kpis"></div>
+    <div class="card">
+      <div class="card-title">
+        <span>Complete Rule-by-Rule Evaluation Trace</span>
+        <span class="subtle">Transparent proof of why every rule matched or was excluded</span>
+      </div>
+      <div class="toolbar">
+        <select id="trace-filter-status">
+          <option value="ALL">All Statuses</option>
+          <option value="MATCHED">MATCHED</option>
+          <option value="BELOW_THRESHOLD">BELOW_THRESHOLD</option>
+          <option value="REQUIRED_FAILED">REQUIRED_FAILED</option>
+          <option value="NO_MATCH">NO_MATCH</option>
+          <option value="CROP_FILTERED">CROP_FILTERED</option>
+          <option value="INACTIVE">INACTIVE</option>
+        </select>
+        <input type="text" id="trace-search" placeholder="Search rule code or title...">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rule Code &amp; Title</th>
+              <th>Crop</th>
+              <th>Category / Severity</th>
+              <th>Status</th>
+              <th>Score</th>
+              <th>Reason &amp; Condition Breakdown</th>
+            </tr>
+          </thead>
+          <tbody id="trace-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: KNOWLEDGE RULES CRUD ===================== -->
+  <section class="tab-panel" id="tab-rules">
+    <div class="card">
+      <div class="card-title">
+        <span>Agricultural Knowledge Rules</span>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" id="btn-add-rule">+ Add Rule</button>
+          <button class="btn btn-sm" id="btn-reset-rules">Reset to Flyway Seed (21)</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <select id="rules-cat-filter">
+          <option value="ALL">All Categories</option>
+          <option value="DISEASE">DISEASE</option>
+          <option value="PEST">PEST</option>
+          <option value="NUTRIENT_DEFICIENCY">NUTRIENT_DEFICIENCY</option>
+          <option value="SOIL_CONDITION">SOIL_CONDITION</option>
+          <option value="WATER_MANAGEMENT">WATER_MANAGEMENT</option>
+          <option value="ENVIRONMENTAL">ENVIRONMENTAL</option>
+        </select>
+        <select id="rules-crop-filter"><option value="">All Crops</option></select>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;">
+          <input type="checkbox" id="rules-active-only"> Active only
+        </label>
+        <input type="text" id="rules-search" placeholder="Search code, title, symptom...">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Severity</th>
+              <th>Crop</th>
+              <th>Active</th>
+              <th>Conditions</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rules-tbody"></tbody>
+        </table>
+      </div>
+      <div id="rule-detail-panel" class="info-block" style="margin-top:12px; display:none;"></div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 4: CROPS & SYMPTOMS ===================== -->
+  <section class="tab-panel" id="tab-catalog">
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title"><span>Supported Crops (8 Seeded via V2 &amp; V3)</span></div>
+      <div class="crop-grid" id="crops-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <span>Observable Symptoms Catalog (22 Seeded via V2 &amp; V3)</span>
+        <input type="text" id="cat-sym-search" placeholder="Filter symptoms..." style="width:240px;">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Code</th><th>Name</th><th>Part Affected</th><th>Description</th><th>Referenced By Rules</th></tr>
+          </thead>
+          <tbody id="cat-sym-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 5: ARCHITECTURE, API & DB ===================== -->
+  <section class="tab-panel" id="tab-architecture">
+    <div class="arch-grid">
+      <div class="card">
+        <div class="card-title"><span>Layered Multi-Module Architecture (Click a Layer)</span></div>
+        <div id="arch-layers"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span id="arch-detail-title">Module Details</span></div>
+        <div id="arch-detail-body"></div>
+      </div>
+    </div>
+
+    <div class="arch-grid" style="margin-top:14px;">
+      <div class="card">
+        <div class="card-title"><span>REST API Endpoints (12)</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr></thead>
+            <tbody id="api-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Flyway Database Schema (V1, V2, V3)</span></div>
+        <div id="db-schema-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 6: HISTORY ===================== -->
+  <section class="tab-panel" id="tab-history">
+    <div class="card">
+      <div class="card-title">
+        <span>Analysis History (Mirrors <code>analysis_history</code> Table)</span>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="btn-export-csv">Export CSV</button>
+          <button class="btn btn-sm" id="btn-export-json">Export JSON</button>
+          <button class="btn btn-sm btn-danger" id="btn-clear-history">Clear History</button>
+        </div>
+      </div>
+      <div id="history-container"></div>
+    </div>
+  </section>
+
+  <div class="footer-note">
+    AgriNexus Interactive Simulation · Exact JavaScript mirror of <code>RuleAnalysisEngine.java</code>, Flyway migrations <code>V1</code>–<code>V3</code>, REST API contracts, and clean-architecture modules · Zero AI/ML · Runs 100% offline.
+  </div>
+</main>
+
+<!-- Add Rule Modal -->
+<div class="modal-backdrop" id="rule-modal">
+  <div class="modal">
+    <div class="card-title">
+      <span>Add New Agricultural Rule</span>
+      <button class="btn btn-sm" id="btn-close-modal">✕</button>
+    </div>
+    <div id="modal-error"></div>
+    <div class="row-2">
+      <div class="field"><label>Rule Code *</label><input type="text" id="m-code" placeholder="e.g. DIS_CUSTOM_BLIGHT"></div>
+      <div class="field"><label>Title *</label><input type="text" id="m-title" placeholder="e.g. Possible Custom Blight"></div>
+    </div>
+    <div class="row-2">
+      <div class="field">
+        <label>Category *</label>
+        <select id="m-cat">
+          <option value="DISEASE">DISEASE</option>
+          <option value="PEST">PEST</option>
+          <option value="NUTRIENT_DEFICIENCY">NUTRIENT_DEFICIENCY</option>
+          <option value="SOIL_CONDITION">SOIL_CONDITION</option>
+          <option value="WATER_MANAGEMENT">WATER_MANAGEMENT</option>
+          <option value="ENVIRONMENTAL">ENVIRONMENTAL</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Severity *</label>
+        <select id="m-sev">
+          <option value="LOW">LOW</option>
+          <option value="MODERATE" selected>MODERATE</option>
+          <option value="HIGH">HIGH</option>
+          <option value="CRITICAL">CRITICAL</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-2">
+      <div class="field"><label>Crop Code (ALL or crop code)</label><input type="text" id="m-crop" value="ALL"></div>
+      <div class="field"><label>Reference Source</label><input type="text" id="m-ref" value="Custom Entry"></div>
+    </div>
+    <div class="field"><label>Summary *</label><textarea id="m-summary" rows="2"></textarea></div>
+    <div class="field"><label>Recommendation *</label><textarea id="m-rec" rows="2"></textarea></div>
+    <div class="field"><label>Preventive Measures</label><textarea id="m-prev" rows="2"></textarea></div>
+
+    <div class="field">
+      <label>Conditions * <button class="btn btn-sm" type="button" id="btn-add-cond">+ Condition</button></label>
+      <div class="subtle" style="margin-bottom:5px;">Columns: Field · Operator · Expected Value · Max (BETWEEN) · Weight · Required</div>
+      <div id="m-conditions"></div>
+    </div>
+
+    <div class="btn-row" style="justify-content:flex-end;margin-top:12px;">
+      <button class="btn" id="btn-cancel-modal">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-rule">Save Rule</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const DISCLAIMER =
+    "Rule matches represent possible explanations based on predefined agricultural rules, " +
+    "not scientifically confirmed diagnoses. Consult a qualified agricultural professional " +
+    "before applying chemical treatments or major soil amendments.";
+
+  const SEVERITY_ORDINAL = { LOW: 0, MODERATE: 1, HIGH: 2, CRITICAL: 3 };
+
+  // Seeded Crops (exact mirror of V2__seed_knowledge_base.sql + V3__expand_knowledge_base.sql)
+  const SEED_CROPS = [
+    { id:1, code:"TOMATO", name:"Tomato", scientificName:"Solanum lycopersicum", family:"Solanaceae", optimalPhMin:6.0, optimalPhMax:6.8, optimalTempMinC:18, optimalTempMaxC:28, waterNeeds:"MODERATE", description:"Warm-season fruiting crop sensitive to waterlogging, calcium imbalance, and fungal blights." },
+    { id:2, code:"WHEAT", name:"Wheat", scientificName:"Triticum aestivum", family:"Poaceae", optimalPhMin:6.0, optimalPhMax:7.0, optimalTempMinC:12, optimalTempMaxC:24, waterNeeds:"MODERATE", description:"Staple cereal crop susceptible to rusts, powdery mildew, and lodging under excess nitrogen." },
+    { id:3, code:"CORN", name:"Corn (Maize)", scientificName:"Zea mays", family:"Poaceae", optimalPhMin:5.8, optimalPhMax:7.0, optimalTempMinC:18, optimalTempMaxC:30, waterNeeds:"HIGH", description:"High-demand cereal crop with strong nitrogen requirement during vegetative growth." },
+    { id:4, code:"POTATO", name:"Potato", scientificName:"Solanum tuberosum", family:"Solanaceae", optimalPhMin:5.0, optimalPhMax:6.2, optimalTempMinC:15, optimalTempMaxC:22, waterNeeds:"MODERATE", description:"Cool-season tuber crop favoring slightly acidic, well-drained soil." },
+    { id:5, code:"RICE", name:"Rice", scientificName:"Oryza sativa", family:"Poaceae", optimalPhMin:5.5, optimalPhMax:6.5, optimalTempMinC:22, optimalTempMaxC:34, waterNeeds:"VERY_HIGH", description:"Semi-aquatic cereal crop requiring reliable water management and balanced potassium." },
+    { id:6, code:"SOYBEAN", name:"Soybean", scientificName:"Glycine max", family:"Fabaceae", optimalPhMin:6.0, optimalPhMax:6.8, optimalTempMinC:20, optimalTempMaxC:30, waterNeeds:"MODERATE", description:"Nitrogen-fixing legume sensitive to iron chlorosis in alkaline soils and root rot in wet clay." },
+    { id:7, code:"ONION", name:"Onion", scientificName:"Allium cepa", family:"Amaryllidaceae", optimalPhMin:6.0, optimalPhMax:7.0, optimalTempMinC:13, optimalTempMaxC:24, waterNeeds:"MODERATE", description:"Cool-season bulb crop sensitive to purple blotch, thrips, and poor drainage." },
+    { id:8, code:"CARROT", name:"Carrot", scientificName:"Daucus carota", family:"Apiaceae", optimalPhMin:6.0, optimalPhMax:6.8, optimalTempMinC:16, optimalTempMaxC:21, waterNeeds:"MODERATE", description:"Root crop requiring loose, stone-free, well-drained soil to avoid forking and rot." }
+  ];
+
+  // Seeded Symptoms (22 from V2 + V3)
+  const SEED_SYMPTOMS = [
+    { id:1, code:"YELLOWING_LEAVES", name:"Yellowing Leaves (Chlorosis)", partAffected:"Leaves", description:"General yellowing of older or entire leaves." },
+    { id:2, code:"PALE_INTERVEINAL_YELLOWING", name:"Interveinal Yellowing", partAffected:"Young Leaves", description:"Yellow leaf tissue between green veins, typically on newer growth." },
+    { id:3, code:"STUNTED_GROWTH", name:"Stunted Growth", partAffected:"Whole Plant", description:"Noticeably reduced plant height, vigor, or leaf size." },
+    { id:4, code:"BROWN_LEAF_SPOTS", name:"Brown Leaf Spots", partAffected:"Leaves", description:"Circular or irregular brown lesions, sometimes with concentric rings." },
+    { id:5, code:"DARK_WATER_SOAKED_LESIONS", name:"Dark Water-Soaked Lesions", partAffected:"Leaves/Stems", description:"Dark green to black greasy-looking lesions that rapidly expand." },
+    { id:6, code:"WHITE_POWDERY_COATING", name:"White Powdery Coating", partAffected:"Leaves", description:"White flour-like fungal growth covering upper leaf surfaces." },
+    { id:7, code:"WILTING", name:"Wilting", partAffected:"Leaves/Stems", description:"Drooping foliage during daytime or persistently despite care." },
+    { id:8, code:"ROOT_ROT", name:"Dark Mushy Roots", partAffected:"Roots", description:"Brown or black soft roots with a sour or decayed odor." },
+    { id:9, code:"LEAF_CURL", name:"Curling or Distorted Leaves", partAffected:"Leaves", description:"Upward or downward curling, puckering, or twisting of young leaves." },
+    { id:10, code:"CHEWED_LEAVES", name:"Chewed or Holes in Leaves", partAffected:"Leaves", description:"Irregular notches, holes, or skeletonized foliage." },
+    { id:11, code:"STICKY_HONEYDEW", name:"Sticky Residue (Honeydew)", partAffected:"Leaves/Stems", description:"Glossy sticky coating on leaves often followed by sooty mold." },
+    { id:12, code:"RUST_PUSTULES", name:"Orange/Red Rust Pustules", partAffected:"Leaves/Stems", description:"Small powdery orange, reddish, or brown blisters on leaf surfaces." },
+    { id:13, code:"PURPLE_LEAVES", name:"Purplish Discoloration", partAffected:"Leaves/Stems", description:"Reddish-purple tinting on lower leaves or stems." },
+    { id:14, code:"SCORCHED_LEAF_EDGES", name:"Scorched Leaf Margins", partAffected:"Leaves", description:"Dry brown or burnt-looking tips and edges of leaves." },
+    { id:15, code:"WATERLOGGED_SOIL", name:"Standing Water / Soggy Soil", partAffected:"Soil", description:"Soil stays saturated with poor drainage or surface pooling." },
+    { id:16, code:"DRY_CRACKED_SOIL", name:"Dry Cracked Soil", partAffected:"Soil", description:"Hard, dry soil pulling away from stems with visible cracks." },
+    { id:17, code:"WEB_SPINNING", name:"Fine Webbing on Foliage", partAffected:"Leaves", description:"Delicate silk webbing on undersides of leaves or shoot tips." },
+    { id:18, code:"LODGING", name:"Stem Lodging / Bending", partAffected:"Stems", description:"Weak stems leaning or falling over near the soil surface." },
+    { id:19, code:"SILVER_STREAKS", name:"Silvery Streaks / Stippling", partAffected:"Leaves", description:"Silvery-white streaks or scraped patches caused by piercing-sucking pests." },
+    { id:20, code:"LEAF_MINES", name:"Winding Leaf Tunnels", partAffected:"Leaves", description:"Pale serpentine trails or blotches inside leaf tissue." },
+    { id:21, code:"NECK_SOFT_ROT", name:"Soft Rot at Bulb/Stem Base", partAffected:"Base/Bulb", description:"Water-soaked mushy tissue near the soil line with foul smell." },
+    { id:22, code:"FRUIT_BLOSSOM_END_ROT", name:"Dark Sunken Fruit Base", partAffected:"Fruit", description:"Leathery dark brown or black patch at the blossom end of developing fruit." }
+  ];
+
+  // Seeded Rules (exact 21 rules from V2 + V3)
+  const SEED_RULES = [
+    {
+      code:"NUT_NITROGEN_DEF", title:"Possible Nitrogen Deficiency", category:"NUTRIENT_DEFICIENCY", severity:"MODERATE", cropCode:"ALL",
+      summary:"Uniform yellowing of older leaves combined with slow or stunted growth commonly indicates insufficient available nitrogen.",
+      recommendation:"Apply a balanced nitrogen source such as composted manure, fish emulsion, or urea/ammonium nitrate according to soil test rates. Split applications during active vegetative growth.",
+      preventiveMeasures:"Conduct pre-season soil testing, incorporate organic matter, practice crop rotation with legumes, and avoid over-irrigation that leaches nitrate.",
+      referenceSource:"FAO Plant Nutrition Guidelines", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"YELLOWING_LEAVES", expectedMaxValue:null, required:true, weight:40 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STUNTED_GROWTH", expectedMaxValue:null, required:false, weight:35 },
+        { field:"SOIL_PH", operator:"LT", expectedValue:"6.0", expectedMaxValue:null, required:false, weight:15 },
+        { field:"GROWTH_STAGE", operator:"EQ", expectedValue:"VEGETATIVE", expectedMaxValue:null, required:false, weight:10 }
+      ]
+    },
+    {
+      code:"NUT_PHOSPHORUS_DEF", title:"Possible Phosphorus Deficiency", category:"NUTRIENT_DEFICIENCY", severity:"MODERATE", cropCode:"ALL",
+      summary:"Purple-tinted leaves and weak, stunted growth frequently point to low phosphorus availability, especially in cold or acidic soils.",
+      recommendation:"Confirm with a soil test and apply rock phosphate, bone meal, or superphosphate banded near the root zone. Verify soil pH is near optimal so phosphorus remains soluble.",
+      preventiveMeasures:"Maintain soil pH between 6.0 and 7.0 where suitable for the crop and avoid planting warm-season crops into overly cold soils.",
+      referenceSource:"University Extension Soil Fertility Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"PURPLE_LEAVES", expectedMaxValue:null, required:true, weight:50 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STUNTED_GROWTH", expectedMaxValue:null, required:false, weight:30 },
+        { field:"TEMPERATURE_C", operator:"LT", expectedValue:"16", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"NUT_IRON_CHLOROSIS", title:"Possible Iron Chlorosis", category:"NUTRIENT_DEFICIENCY", severity:"MODERATE", cropCode:"ALL",
+      summary:"Interveinal yellowing on young leaves paired with high soil pH strongly suggests iron lock-out rather than total absence in the soil.",
+      recommendation:"Apply chelated iron (Fe-EDDHA for alkaline soils) as a soil drench or foliar spray for rapid temporary relief. Gradually adjust pH with elemental sulfur if crop-appropriate.",
+      preventiveMeasures:"Select iron-efficient crop varieties, avoid over-liming, and maintain well-aerated soils with sufficient organic matter.",
+      referenceSource:"USDA NRCS Micronutrient Reference", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"PALE_INTERVEINAL_YELLOWING", expectedMaxValue:null, required:true, weight:55 },
+        { field:"SOIL_PH", operator:"GT", expectedValue:"7.2", expectedMaxValue:null, required:false, weight:35 },
+        { field:"SOIL_TEXTURE", operator:"EQ", expectedValue:"CHALKY", expectedMaxValue:null, required:false, weight:10 }
+      ]
+    },
+    {
+      code:"SOIL_ACIDIC", title:"Strongly Acidic Soil Condition", category:"SOIL_CONDITION", severity:"MODERATE", cropCode:"ALL",
+      summary:"Low soil pH reduces availability of major nutrients (N, P, K, Ca, Mg) and can expose roots to aluminum toxicity.",
+      recommendation:"Perform a buffer pH test and incorporate agricultural lime (calcitic or dolomitic lime if magnesium is also low) several weeks before planting.",
+      preventiveMeasures:"Monitor soil pH annually, minimize excessive ammonium-based fertilizers, and add compost to buffer pH swings.",
+      referenceSource:"FAO Soil Management Manual", active:true,
+      conditions:[
+        { field:"SOIL_PH", operator:"LT", expectedValue:"5.5", expectedMaxValue:null, required:true, weight:70 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STUNTED_GROWTH", expectedMaxValue:null, required:false, weight:15 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"YELLOWING_LEAVES", expectedMaxValue:null, required:false, weight:15 }
+      ]
+    },
+    {
+      code:"SOIL_ALKALINE", title:"Strongly Alkaline Soil Condition", category:"SOIL_CONDITION", severity:"MODERATE", cropCode:"ALL",
+      summary:"High soil pH restricts uptake of iron, zinc, manganese, and phosphorus.",
+      recommendation:"Incorporate elemental sulfur or acidifying organic amendments such as pine bark or compost based on soil texture and test recommendations.",
+      preventiveMeasures:"Use rainwater or low-bicarbonate irrigation water when feasible and test soil pH before applying lime or wood ash.",
+      referenceSource:"USDA Soil Health Technical Note", active:true,
+      conditions:[
+        { field:"SOIL_PH", operator:"GT", expectedValue:"7.8", expectedMaxValue:null, required:true, weight:70 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"PALE_INTERVEINAL_YELLOWING", expectedMaxValue:null, required:false, weight:30 }
+      ]
+    },
+    {
+      code:"DIS_TOMATO_LATE_BLIGHT", title:"Possible Late Blight (Tomato)", category:"DISEASE", severity:"CRITICAL", cropCode:"TOMATO",
+      summary:"Dark water-soaked lesions under cool, humid conditions are characteristic of late blight (Phytophthora infestans).",
+      recommendation:"Remove and safely dispose of infected plant parts immediately (do not compost). Apply a registered copper-based or appropriate protective fungicide per local agricultural guidance.",
+      preventiveMeasures:"Use certified disease-free seedlings, maximize air circulation via pruning and spacing, avoid overhead irrigation, and rotate away from Solanaceae crops for 3 years.",
+      referenceSource:"CIP / Extension Late Blight Advisory", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"DARK_WATER_SOAKED_LESIONS", expectedMaxValue:null, required:true, weight:50 },
+        { field:"HUMIDITY_PCT", operator:"GTE", expectedValue:"75", expectedMaxValue:null, required:false, weight:25 },
+        { field:"TEMPERATURE_C", operator:"BETWEEN", expectedValue:"12", expectedMaxValue:"24", required:false, weight:25 }
+      ]
+    },
+    {
+      code:"DIS_POTATO_LATE_BLIGHT", title:"Possible Late Blight (Potato)", category:"DISEASE", severity:"CRITICAL", cropCode:"POTATO",
+      summary:"Rapidly spreading dark water-soaked foliage lesions during cool, wet weather strongly resemble potato late blight.",
+      recommendation:"Isolate affected zones, halt overhead watering, and consult your local extension service for approved fungicide options to prevent tuber infection.",
+      preventiveMeasures:"Plant certified seed tubers, eliminate volunteer potato plants, hill tubers well, and monitor humidity forecasts closely.",
+      referenceSource:"CIP Potato Disease Field Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"DARK_WATER_SOAKED_LESIONS", expectedMaxValue:null, required:true, weight:50 },
+        { field:"HUMIDITY_PCT", operator:"GTE", expectedValue:"75", expectedMaxValue:null, required:false, weight:25 },
+        { field:"TEMPERATURE_C", operator:"BETWEEN", expectedValue:"10", expectedMaxValue:"22", required:false, weight:25 }
+      ]
+    },
+    {
+      code:"DIS_TOMATO_EARLY_BLIGHT", title:"Possible Early Blight (Tomato)", category:"DISEASE", severity:"HIGH", cropCode:"TOMATO",
+      summary:"Brown leaf spots with yellowing older foliage in warm humid conditions commonly indicate early blight (Alternaria solani).",
+      recommendation:"Prune lower affected leaves to halt upward splash spread, mulch the soil surface, and apply approved protective fungicides if pressure is high.",
+      preventiveMeasures:"Rotate crops every 2-3 years, stake plants for airflow, and water strictly at the base of the plant.",
+      referenceSource:"University Extension Vegetable Pathology", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"BROWN_LEAF_SPOTS", expectedMaxValue:null, required:true, weight:45 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"YELLOWING_LEAVES", expectedMaxValue:null, required:false, weight:25 },
+        { field:"HUMIDITY_PCT", operator:"GTE", expectedValue:"65", expectedMaxValue:null, required:false, weight:15 },
+        { field:"TEMPERATURE_C", operator:"BETWEEN", expectedValue:"20", expectedMaxValue:"30", required:false, weight:15 }
+      ]
+    },
+    {
+      code:"DIS_WHEAT_LEAF_RUST", title:"Possible Leaf Rust (Wheat)", category:"DISEASE", severity:"HIGH", cropCode:"WHEAT",
+      summary:"Orange-red rust pustules on wheat foliage during humid weather indicate probable leaf rust infection.",
+      recommendation:"Assess percentage of flag leaf affected and consult local agronomy guidance regarding triazole or strobilurin fungicide timing.",
+      preventiveMeasures:"Plant rust-resistant wheat cultivars, destroy volunteer wheat hosts between seasons, and follow balanced fertilization.",
+      referenceSource:"CIMMYT Wheat Disease Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"RUST_PUSTULES", expectedMaxValue:null, required:true, weight:60 },
+        { field:"HUMIDITY_PCT", operator:"GTE", expectedValue:"65", expectedMaxValue:null, required:false, weight:20 },
+        { field:"TEMPERATURE_C", operator:"BETWEEN", expectedValue:"15", expectedMaxValue:"25", required:false, weight:20 }
+      ]
+    },
+    {
+      code:"DIS_POWDERY_MILDEW", title:"Possible Powdery Mildew", category:"DISEASE", severity:"MODERATE", cropCode:"ALL",
+      summary:"White powdery fungal coating on upper leaf surfaces under moderate humidity and warm days points to powdery mildew.",
+      recommendation:"Remove heavily infected leaves and consider sulfur, potassium bicarbonate, or horticultural oil sprays following label safety instructions.",
+      preventiveMeasures:"Improve canopy airflow, avoid crowding plants, and prevent excess nitrogen that produces overly tender foliage.",
+      referenceSource:"Extension Plant Disease Compendium", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"WHITE_POWDERY_COATING", expectedMaxValue:null, required:true, weight:65 },
+        { field:"HUMIDITY_PCT", operator:"BETWEEN", expectedValue:"50", expectedMaxValue:"80", required:false, weight:20 },
+        { field:"TEMPERATURE_C", operator:"BETWEEN", expectedValue:"18", expectedMaxValue:"28", required:false, weight:15 }
+      ]
+    },
+    {
+      code:"PEST_APHIDS", title:"Possible Aphid Infestation", category:"PEST", severity:"MODERATE", cropCode:"ALL",
+      summary:"Curling young leaves accompanied by sticky honeydew strongly indicate sap-sucking aphids.",
+      recommendation:"Spray affected stems with a strong stream of water or apply insecticidal soap / neem oil targeting leaf undersides. Encourage natural predators such as lady beetles.",
+      preventiveMeasures:"Inspect shoot tips weekly, remove weed hosts, and avoid broad-spectrum insecticides that kill beneficial predators.",
+      referenceSource:"FAO Integrated Pest Management (IPM)", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STICKY_HONEYDEW", expectedMaxValue:null, required:false, weight:45 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"LEAF_CURL", expectedMaxValue:null, required:false, weight:35 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STUNTED_GROWTH", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"PEST_SPIDER_MITES", title:"Possible Spider Mite Infestation", category:"PEST", severity:"HIGH", cropCode:"ALL",
+      summary:"Fine silk webbing, leaf yellowing, and hot dry conditions strongly point to spider mite feeding.",
+      recommendation:"Rinse foliage underside thoroughly, increase local humidity around plants, and apply horticultural oil or targeted miticide if infestation persists.",
+      preventiveMeasures:"Avoid drought stress, keep dust off foliage, and monitor leaf undersides with a hand lens during hot dry spells.",
+      referenceSource:"IPM Spider Mite Management Sheet", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"WEB_SPINNING", expectedMaxValue:null, required:true, weight:50 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"YELLOWING_LEAVES", expectedMaxValue:null, required:false, weight:20 },
+        { field:"TEMPERATURE_C", operator:"GTE", expectedValue:"26", expectedMaxValue:null, required:false, weight:15 },
+        { field:"HUMIDITY_PCT", operator:"LTE", expectedValue:"45", expectedMaxValue:null, required:false, weight:15 }
+      ]
+    },
+    {
+      code:"WATER_OVERWATERING_ROOT_ROT", title:"Overwatering / Root Rot Risk", category:"WATER_MANAGEMENT", severity:"HIGH", cropCode:"ALL",
+      summary:"Wilting combined with soggy, waterlogged soil or dark roots indicates oxygen starvation and probable root rot.",
+      recommendation:"Stop irrigation immediately, improve surface drainage, gently aerate compacted soil, and remove severely decayed roots or plants.",
+      preventiveMeasures:"Plant in well-draining soil or raised beds, check soil moisture 5-10 cm deep before watering, and avoid heavy clay without organic amendment.",
+      referenceSource:"FAO Irrigation and Drainage Paper", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"ROOT_ROT", expectedMaxValue:null, required:false, weight:35 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"WATERLOGGED_SOIL", expectedMaxValue:null, required:false, weight:30 },
+        { field:"SOIL_MOISTURE_PCT", operator:"GT", expectedValue:"80", expectedMaxValue:null, required:false, weight:25 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"WILTING", expectedMaxValue:null, required:false, weight:10 }
+      ]
+    },
+    {
+      code:"ENV_DROUGHT_HEAT_STRESS", title:"Drought and Heat Stress", category:"ENVIRONMENTAL", severity:"HIGH", cropCode:"ALL",
+      summary:"Wilting, scorched leaf margins, dry soil, and elevated temperatures indicate acute water deficit and heat stress.",
+      recommendation:"Provide deep, slow morning irrigation to rehydrate the root zone, apply organic mulch to conserve moisture, and use temporary shade cloth for sensitive crops.",
+      preventiveMeasures:"Maintain 5-8 cm of organic mulch, adopt drip irrigation, and schedule planting windows to avoid peak heat during flowering.",
+      referenceSource:"FAO Climate-Smart Agriculture Sourcebook", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"WILTING", expectedMaxValue:null, required:false, weight:25 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"SCORCHED_LEAF_EDGES", expectedMaxValue:null, required:false, weight:25 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"DRY_CRACKED_SOIL", expectedMaxValue:null, required:false, weight:20 },
+        { field:"SOIL_MOISTURE_PCT", operator:"LT", expectedValue:"25", expectedMaxValue:null, required:false, weight:15 },
+        { field:"TEMPERATURE_C", operator:"GT", expectedValue:"32", expectedMaxValue:null, required:false, weight:15 }
+      ]
+    },
+    // V3 expanded rules
+    {
+      code:"NUT_CALCIUM_BER", title:"Possible Calcium Deficiency (Blossom-End Rot)", category:"NUTRIENT_DEFICIENCY", severity:"MODERATE", cropCode:"TOMATO",
+      summary:"Dark sunken patches on the blossom end of fruits commonly result from irregular watering limiting calcium transport.",
+      recommendation:"Maintain even soil moisture with consistent irrigation, avoid high-nitrogen fertilizers during fruiting, and apply calcium nitrate only if soil test indicates deficiency.",
+      preventiveMeasures:"Mulch soil to stabilize moisture, keep soil pH between 6.2 and 6.8, and avoid root damage during cultivation.",
+      referenceSource:"University Extension Vegetable Nutrition Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"FRUIT_BLOSSOM_END_ROT", expectedMaxValue:null, required:true, weight:60 },
+        { field:"GROWTH_STAGE", operator:"EQ", expectedValue:"FRUITING", expectedMaxValue:null, required:false, weight:20 },
+        { field:"SOIL_PH", operator:"LT", expectedValue:"6.0", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"NUT_POTASSIUM_DEF", title:"Possible Potassium Deficiency", category:"NUTRIENT_DEFICIENCY", severity:"MODERATE", cropCode:"ALL",
+      summary:"Scorched or yellowed margins on older leaves with weak stems often indicate insufficient potassium.",
+      recommendation:"Apply muriate or sulfate of potash based on soil test recommendations and avoid excessive nitrogen or magnesium applications.",
+      preventiveMeasures:"Incorporate composted organic matter and maintain balanced N-P-K fertilization throughout the season.",
+      referenceSource:"FAO Plant Nutrition Guidelines", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"SCORCHED_LEAF_EDGES", expectedMaxValue:null, required:true, weight:55 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"YELLOWING_LEAVES", expectedMaxValue:null, required:false, weight:25 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"LODGING", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"PEST_THRIPS", title:"Possible Thrips Infestation", category:"PEST", severity:"MODERATE", cropCode:"ALL",
+      summary:"Silvery streaks and distorted young leaves during warm weather suggest thrips feeding.",
+      recommendation:"Monitor with blue or yellow sticky traps, rinse foliage with water, and use insecticidal soap, neem oil, or beneficial predatory mites if populations exceed threshold.",
+      preventiveMeasures:"Remove weed hosts around field margins and inspect transplants before setting out.",
+      referenceSource:"FAO IPM Field Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"SILVER_STREAKS", expectedMaxValue:null, required:true, weight:60 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"LEAF_CURL", expectedMaxValue:null, required:false, weight:20 },
+        { field:"TEMPERATURE_C", operator:"GTE", expectedValue:"22", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"PEST_LEAF_MINER", title:"Possible Leaf Miner Activity", category:"PEST", severity:"LOW", cropCode:"ALL",
+      summary:"Pale winding tunnels inside leaves are characteristic of leaf miner larvae.",
+      recommendation:"Prune and destroy heavily mined leaves, conserve parasitic wasps, and avoid unnecessary broad-spectrum insecticides.",
+      preventiveMeasures:"Use floating row covers on young seedlings and clear crop residues promptly after harvest.",
+      referenceSource:"Extension Integrated Pest Management", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"LEAF_MINES", expectedMaxValue:null, required:true, weight:80 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STUNTED_GROWTH", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"PEST_CHEWING_INSECTS", title:"Possible Chewing Pest Damage", category:"PEST", severity:"MODERATE", cropCode:"ALL",
+      summary:"Irregular holes or chewed leaf margins indicate caterpillars, beetles, or grasshoppers.",
+      recommendation:"Inspect undersides of leaves at dusk/dawn to identify the pest; hand-pick small infestations or use targeted biological controls such as Bacillus thuringiensis (Bt) for caterpillars.",
+      preventiveMeasures:"Rotate crops, encourage insectivorous birds, and maintain field sanitation.",
+      referenceSource:"FAO IPM Field Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"CHEWED_LEAVES", expectedMaxValue:null, required:true, weight:80 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"STUNTED_GROWTH", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"DIS_CORN_LODGING_STALK_ROT", title:"Possible Corn Stalk Rot / Lodging Risk", category:"DISEASE", severity:"HIGH", cropCode:"CORN",
+      summary:"Weak bending stems combined with water stress or high humidity late in the season indicate elevated stalk rot risk.",
+      recommendation:"Prioritize early harvest of affected fields to limit yield loss, avoid mechanical stem injury, and verify potassium balance for next season.",
+      preventiveMeasures:"Choose stalk-rot-resistant hybrids, avoid excessive plant density, and manage foliar diseases to protect stalk strength.",
+      referenceSource:"University Extension Field Crop Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"LODGING", expectedMaxValue:null, required:true, weight:55 },
+        { field:"HUMIDITY_PCT", operator:"GTE", expectedValue:"70", expectedMaxValue:null, required:false, weight:25 },
+        { field:"GROWTH_STAGE", operator:"EQ", expectedValue:"MATURATION", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    },
+    {
+      code:"DIS_ONION_NECK_ROT", title:"Possible Bacterial or Fungal Neck Rot", category:"DISEASE", severity:"HIGH", cropCode:"ONION",
+      summary:"Soft water-soaked decay at the bulb neck during wet or high-humidity conditions points to neck or basal rot.",
+      recommendation:"Remove infected bulbs immediately, cease irrigation prior to maturity, and cure harvested bulbs thoroughly in dry, ventilated conditions.",
+      preventiveMeasures:"Rotate away from alliums for 3-4 years, ensure well-drained beds, and avoid bruising bulbs during harvest.",
+      referenceSource:"Allium Disease Management Guide", active:true,
+      conditions:[
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"NECK_SOFT_ROT", expectedMaxValue:null, required:true, weight:60 },
+        { field:"HUMIDITY_PCT", operator:"GTE", expectedValue:"70", expectedMaxValue:null, required:false, weight:20 },
+        { field:"SYMPTOM", operator:"PRESENT", expectedValue:"WATERLOGGED_SOIL", expectedMaxValue:null, required:false, weight:20 }
+      ]
+    }
+  ];
+
+  const SCENARIOS = [
+    { label:"Tomato Nitrogen Def.", crop:"TOMATO", stage:"VEGETATIVE", texture:"LOAMY", ph:5.8, moisture:50, temp:22, humidity:60, symptoms:["YELLOWING_LEAVES","STUNTED_GROWTH"], notes:"Lower older leaves yellowing uniformly." },
+    { label:"Tomato Late Blight", crop:"TOMATO", stage:"FRUITING", texture:"LOAMY", ph:6.3, moisture:65, temp:19, humidity:85, symptoms:["DARK_WATER_SOAKED_LESIONS"], notes:"Cool rainy week; greasy spots expanding." },
+    { label:"Tomato Blossom-End Rot", crop:"TOMATO", stage:"FRUITING", texture:"SANDY", ph:5.6, moisture:35, temp:26, humidity:50, symptoms:["FRUIT_BLOSSOM_END_ROT"], notes:"Dark leathery base on green fruits." },
+    { label:"Wheat Leaf Rust", crop:"WHEAT", stage:"FLOWERING", texture:"LOAMY", ph:6.5, moisture:55, temp:20, humidity:74, symptoms:["RUST_PUSTULES"], notes:"Orange blisters on upper blades." },
+    { label:"Alkaline Iron Chlorosis", crop:"SOYBEAN", stage:"VEGETATIVE", texture:"CHALKY", ph:8.1, moisture:45, temp:24, humidity:55, symptoms:["PALE_INTERVEINAL_YELLOWING"], notes:"Young leaves pale between green veins." },
+    { label:"Overwatering / Root Rot", crop:"POTATO", stage:"VEGETATIVE", texture:"CLAY", ph:5.7, moisture:90, temp:18, humidity:80, symptoms:["WILTING","WATERLOGGED_SOIL","ROOT_ROT"], notes:"Low spot holds standing water." },
+    { label:"Heat & Drought Stress", crop:"CORN", stage:"FLOWERING", texture:"SANDY", ph:6.4, moisture:18, temp:35, humidity:28, symptoms:["WILTING","SCORCHED_LEAF_EDGES","DRY_CRACKED_SOIL"], notes:"10 days without rain." },
+    { label:"Onion Neck Rot", crop:"ONION", stage:"MATURATION", texture:"CLAY", ph:6.3, moisture:82, temp:19, humidity:78, symptoms:["NECK_SOFT_ROT","WATERLOGGED_SOIL"], notes:"Soft tissue near bulb base." }
+  ];
+
+  const ARCH_MODULES = [
+    { id:"desktop", name:"client/agrinexus-desktop", tag:"JavaFX 21", deps:"javafx-controls, jackson", summary:"Desktop UI client with 4 tabs: Problem Analysis, Knowledge Rules CRUD, Crops & Symptoms catalog, and Analysis History.", files:["AgriNexusDesktopApp.java","AgriNexusApiClient.java","DesktopModels.java","Launcher.java","styles.css"] },
+    { id:"api", name:"server/agrinexus-api", tag:"Spring Web", deps:"agrinexus-application-core, validation", summary:"REST controllers, Jakarta Bean Validation DTOs, and GlobalExceptionHandler mapping domain exceptions to clean ApiError JSON.", files:["CatalogController.java","AnalysisController.java","RuleController.java","AnalysisApiRequest.java","RuleApiRequest.java","RuleConditionApiDto.java","RuleActivePatchRequest.java","ApiError.java","GlobalExceptionHandler.java"] },
+    { id:"application", name:"server/agrinexus-application", tag:"Spring Boot 3.2.5", deps:"agrinexus-api, agrinexus-infrastructure", summary:"Runnable Spring Boot entry point, DI wiring of pure core use cases, CORS config, MySQL default config, and H2 dev profile.", files:["AgriNexusApplication.java","UseCaseConfig.java","CorsConfig.java","application.yml","application-dev.yml","AgriNexusApplicationTest.java"] },
+    { id:"core", name:"server/agrinexus-application-core", tag:"Pure Java 17", deps:"agrinexus-domain only", summary:"Use cases (services) and repository port interfaces. Zero Spring or JPA annotations.", files:["AnalyzeProblemService.java","KnowledgeBaseService.java","AnalysisHistoryService.java","CropRepository.java","SymptomRepository.java","AgriculturalRuleRepository.java","AnalysisHistoryRepository.java","AnalyzeProblemServiceTest.java","KnowledgeBaseServiceTest.java"] },
+    { id:"domain", name:"server/agrinexus-domain", tag:"Zero Dependencies", deps:"JDK 17 stdlib only", summary:"Core immutable Java records, enums, domain exceptions, and the deterministic RuleAnalysisEngine.", files:["RuleAnalysisEngine.java","Crop.java","Symptom.java","AgriculturalRule.java","RuleCondition.java","AnalysisRequest.java","AnalysisReport.java","DiagnosisResult.java","ConditionEvaluation.java","AnalysisHistoryItem.java","ProblemCategory.java","SeverityLevel.java","SoilTexture.java","GrowthStage.java","RuleField.java","RuleOperator.java","RuleAnalysisEngineTest.java"] },
+    { id:"infra", name:"server/agrinexus-infrastructure", tag:"JPA + Flyway", deps:"agrinexus-application-core, data-jpa, flyway, mysql, h2", summary:"JPA entities, Spring Data repositories, transactional port adapters, and Flyway SQL migrations (V1–V3) compatible with MySQL 8 & H2.", files:["CropEntity.java","SymptomEntity.java","AgriculturalRuleEntity.java","RuleConditionEntity.java","AnalysisHistoryEntity.java","SpringData*Repository.java","Jpa*RepositoryAdapter.java","V1__create_schema.sql","V2__seed_knowledge_base.sql","V3__expand_knowledge_base.sql"] }
+  ];
+
+  const API_ENDPOINTS = [
+    ["GET","/api/v1/health","Liveness check returning status UP and service name"],
+    ["GET","/api/v1/crops","List all supported crops ordered by name"],
+    ["GET","/api/v1/symptoms","List observable symptoms ordered by part affected"],
+    ["POST","/api/v1/analysis","Run rule engine, generate alerts, persist history"],
+    ["GET","/api/v1/analysis/history?limit=50","List recent analyses (clamped 1..200)"],
+    ["GET","/api/v1/analysis/history/{id}","Fetch a single historical analysis record"],
+    ["GET","/api/v1/rules?category=&cropCode=&activeOnly=","Filter knowledge rules"],
+    ["GET","/api/v1/rules/{code}","Fetch one rule with conditions"],
+    ["POST","/api/v1/rules","Create a new rule (201 Created, 409 on duplicate)"],
+    ["PUT","/api/v1/rules/{code}","Replace rule metadata and conditions"],
+    ["PATCH","/api/v1/rules/{code}/active","Toggle active flag on/off"],
+    ["DELETE","/api/v1/rules/{code}","Delete rule and cascade conditions (204)"]
+  ];
+
+  const DB_TABLES = [
+    { name:"crops", cols:"id (PK), code (UQ), name, scientific_name, family, optimal_ph_min, optimal_ph_max, optimal_temp_min_c, optimal_temp_max_c, water_needs, description", note:"8 rows (V2: 6, V3: 2)" },
+    { name:"symptoms", cols:"id (PK), code (UQ), name, part_affected, description", note:"22 rows (V2: 18, V3: 4)" },
+    { name:"agricultural_rules", cols:"id (PK), code (UQ), title, category, severity, crop_code, summary, recommendation, preventive_measures, reference_source, active", note:"21 rows (V2: 14, V3: 7) · Indexed on (crop_code, active) & (category)" },
+    { name:"rule_conditions", cols:"id (PK), rule_id (FK CASCADE), field_name, operator, expected_value, expected_max_value, required, weight", note:"66 weighted conditions · Indexed on (rule_id)" },
+    { name:"analysis_history", cols:"id (PK), crop_code, crop_name, growth_stage, symptom_codes, soil_ph, soil_moisture_pct, temperature_c, humidity_pct, soil_texture, top_rule_code, top_problem_title, top_confidence_score, match_count, analyzed_at", note:"Indexed on (analyzed_at)" }
+  ];
+
+  // State with localStorage persistence
+  const LS_RULES = "agrinexus_sim_rules_v1";
+  const LS_HISTORY = "agrinexus_sim_history_v1";
+
+  let rules = loadJson(LS_RULES) || structuredClone(SEED_RULES);
+  let history = loadJson(LS_HISTORY) || [];
+  let selectedRuleCode = null;
+  let lastAnalysis = null;
+  let lastTrace = [];
+
+  function loadJson(key) {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  }
+  function saveJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  }
+
+  // Exact mirror of RuleCondition.describe()
+  function describeCondition(c) {
+    switch (c.operator) {
+      case "PRESENT": return `Symptom present: ${c.expectedValue}`;
+      case "BETWEEN": return `${c.field} between ${c.expectedValue} and ${c.expectedMaxValue}`;
+      case "EQ": return `${c.field} = ${c.expectedValue}`;
+      case "LT": return `${c.field} < ${c.expectedValue}`;
+      case "LTE": return `${c.field} <= ${c.expectedValue}`;
+      case "GT": return `${c.field} > ${c.expectedValue}`;
+      case "GTE": return `${c.field} >= ${c.expectedValue}`;
+      default: return `${c.field} ${c.operator} ${c.expectedValue}`;
+    }
+  }
+
+  // Exact mirror of AgriculturalRule.appliesToCrop()
+  function appliesToCrop(rule, targetCropCode) {
+    if (!rule.cropCode || !rule.cropCode.trim() || rule.cropCode.toUpperCase() === "ALL") return true;
+    return targetCropCode != null && targetCropCode !== "" && rule.cropCode.toUpperCase() === targetCropCode.toUpperCase();
+  }
+
+  // Exact mirror of RuleAnalysisEngine.validateRequest()
+  function validateRequest(req) {
+    const hasSymptoms = req.symptomCodes.length > 0;
+    const hasReadings = req.soilPh !== null || req.soilMoisturePct !== null || req.temperatureC !== null || req.humidityPct !== null;
+    if (!hasSymptoms && !hasReadings) return "Provide at least one symptom or environmental/soil reading to analyze.";
+    if (req.soilPh !== null && (req.soilPh < 0 || req.soilPh > 14)) return "Soil pH must be between 0.0 and 14.0.";
+    if (req.soilMoisturePct !== null && (req.soilMoisturePct < 0 || req.soilMoisturePct > 100)) return "Soil moisture must be between 0% and 100%.";
+    if (req.humidityPct !== null && (req.humidityPct < 0 || req.humidityPct > 100)) return "Humidity must be between 0% and 100%.";
+    if (req.temperatureC !== null && (req.temperatureC < -30 || req.temperatureC > 60)) return "Temperature must be between -30°C and 60°C.";
+    return null;
+  }
+
+  function evaluateNumeric(c, actual, weight) {
+    if (actual === null || actual === undefined || Number.isNaN(actual)) {
+      return { description: describeCondition(c), matched: false, required: c.required, weight, actualValue: "not provided" };
+    }
+    const exp = parseFloat(String(c.expectedValue).trim());
+    let matched = false;
+    switch (c.operator) {
+      case "LT": matched = actual < exp; break;
+      case "LTE": matched = actual <= exp; break;
+      case "GT": matched = actual > exp; break;
+      case "GTE": matched = actual >= exp; break;
+      case "EQ": matched = Math.abs(actual - exp) < 0.0001; break;
+      case "BETWEEN": {
+        const max = parseFloat(String(c.expectedMaxValue).trim());
+        matched = actual >= exp && actual <= max;
+        break;
+      }
+      case "PRESENT": matched = true; break;
+    }
+    return { description: describeCondition(c), matched, required: c.required, weight, actualValue: String(actual) };
+  }
+
+  function evaluateCondition(c, req, symSet) {
+    const expected = (c.expectedValue || "").trim().toUpperCase();
+    const weight = Math.max(Number(c.weight) || 1, 1);
+    switch (c.field) {
+      case "SYMPTOM": {
+        const matched = symSet.has(expected);
+        return { description: describeCondition(c), matched, required: c.required, weight, actualValue: matched ? "reported" : "not reported" };
+      }
+      case "SOIL_PH": return evaluateNumeric(c, req.soilPh, weight);
+      case "SOIL_MOISTURE_PCT": return evaluateNumeric(c, req.soilMoisturePct, weight);
+      case "TEMPERATURE_C": return evaluateNumeric(c, req.temperatureC, weight);
+      case "HUMIDITY_PCT": return evaluateNumeric(c, req.humidityPct, weight);
+      case "SOIL_TEXTURE": {
+        const actual = req.soilTexture || "not provided";
+        const matched = req.soilTexture != null && req.soilTexture !== "ANY" && expected === req.soilTexture;
+        return { description: describeCondition(c), matched, required: c.required, weight, actualValue: actual };
+      }
+      case "GROWTH_STAGE": {
+        const actual = req.growthStage || "not provided";
+        const matched = req.growthStage != null && req.growthStage !== "ANY" && expected === req.growthStage;
+        return { description: describeCondition(c), matched, required: c.required, weight, actualValue: actual };
+      }
+      default:
+        return { description: describeCondition(c), matched: false, required: c.required, weight, actualValue: "unsupported" };
+    }
+  }
+
+  // Exact mirror of RuleAnalysisEngine.analyze() + full trace
+  function runEngine(req, minThreshold) {
+    const error = validateRequest(req);
+    const crop = req.cropCode ? SEED_CROPS.find(c => c.code === req.cropCode) || null : null;
+    const symSet = new Set(req.symptomCodes.map(s => s.trim().toUpperCase()));
+
+    const trace = [];
+    const matches = [];
+
+    if (error) {
+      return { error, report: null, trace, crop, req };
+    }
+
+    for (const rule of rules) {
+      if (!rule.active) {
+        trace.push({ rule, status: "INACTIVE", score: 0, reason: "Rule is deactivated", evaluations: [] });
+        continue;
+      }
+      if (!appliesToCrop(rule, crop ? crop.code : req.cropCode)) {
+        trace.push({ rule, status: "CROP_FILTERED", score: 0, reason: `Applies to ${rule.cropCode}, not ${crop ? crop.code : (req.cropCode || "unspecified")}`, evaluations: [] });
+        continue;
+      }
+      if (!rule.conditions || !rule.conditions.length) {
+        trace.push({ rule, status: "NO_MATCH", score: 0, reason: "Rule has no conditions", evaluations: [] });
+        continue;
+      }
+
+      const evaluations = [];
+      let totalWeight = 0, matchedWeight = 0, matchedCount = 0;
+      let failedRequired = null;
+
+      for (const cond of rule.conditions) {
+        const ev = evaluateCondition(cond, req, symSet);
+        totalWeight += ev.weight;
+        evaluations.push(ev);
+        if (ev.matched) {
+          matchedCount++;
+          matchedWeight += ev.weight;
+        } else if (ev.required && !failedRequired) {
+          failedRequired = ev.description;
+        }
+      }
+
+      const confidence = totalWeight > 0 ? Math.round((matchedWeight * 1000.0) / totalWeight) / 10.0 : 0;
+
+      if (failedRequired) {
+        trace.push({ rule, status: "REQUIRED_FAILED", score: confidence, reason: `Required gate failed: ${failedRequired}`, evaluations });
+        continue;
+      }
+      if (matchedCount === 0 || totalWeight === 0) {
+        trace.push({ rule, status: "NO_MATCH", score: 0, reason: "0 conditions matched", evaluations });
+        continue;
+      }
+      if (confidence < minThreshold) {
+        trace.push({ rule, status: "BELOW_THRESHOLD", score: confidence, reason: `Score ${confidence.toFixed(1)}% < threshold ${minThreshold.toFixed(1)}%`, evaluations });
+        continue;
+      }
+
+      const diag = {
+        ruleCode: rule.code, title: rule.title, category: rule.category, severity: rule.severity,
+        confidenceScore: confidence, matchedConditions: matchedCount, totalConditions: rule.conditions.length,
+        matchedWeight, totalWeight, summary: rule.summary, recommendation: rule.recommendation,
+        preventiveMeasures: rule.preventiveMeasures, referenceSource: rule.referenceSource, evaluations
+      };
+      matches.push(diag);
+      trace.push({ rule, status: "MATCHED", score: confidence, reason: `Matched ${matchedCount}/${rule.conditions.length} (${matchedWeight}/${totalWeight} weight)`, evaluations });
+    }
+
+    // Exact sort from RuleAnalysisEngine.java
+    matches.sort((a, b) =>
+      (b.confidenceScore - a.confidenceScore) ||
+      (SEVERITY_ORDINAL[b.severity] - SEVERITY_ORDINAL[a.severity]) ||
+      (b.matchedConditions - a.matchedConditions) ||
+      a.ruleCode.localeCompare(b.ruleCode)
+    );
+
+    const soilAlerts = [];
+    if (crop) {
+      if (req.soilPh !== null) {
+        if (req.soilPh < crop.optimalPhMin) {
+          soilAlerts.push(`Soil pH ${req.soilPh.toFixed(1)} is below ${crop.name} optimal range (${crop.optimalPhMin.toFixed(1)} - ${crop.optimalPhMax.toFixed(1)}). Acidic soil may restrict nutrient uptake.`);
+        } else if (req.soilPh > crop.optimalPhMax) {
+          soilAlerts.push(`Soil pH ${req.soilPh.toFixed(1)} is above ${crop.name} optimal range (${crop.optimalPhMin.toFixed(1)} - ${crop.optimalPhMax.toFixed(1)}). Alkaline soil may lock out micronutrients.`);
+        }
+      }
+      if (req.temperatureC !== null) {
+        if (req.temperatureC < crop.optimalTempMinC) {
+          soilAlerts.push(`Temperature ${req.temperatureC.toFixed(1)}°C is below ${crop.name} optimal range (${crop.optimalTempMinC} - ${crop.optimalTempMaxC}°C). Growth may slow or suffer cold stress.`);
+        } else if (req.temperatureC > crop.optimalTempMaxC) {
+          soilAlerts.push(`Temperature ${req.temperatureC.toFixed(1)}°C is above ${crop.name} optimal range (${crop.optimalTempMinC} - ${crop.optimalTempMaxC}°C). Heat stress risk is elevated.`);
+        }
+      }
+    }
+
+    const generalWarnings = [];
+    if (matches.length === 0) {
+      generalWarnings.push(`No predefined rule reached the minimum match threshold (${minThreshold}%). Try adding additional observed symptoms or soil readings.`);
+    }
+    if (req.soilPh === null && req.soilMoisturePct === null) {
+      generalWarnings.push("Adding soil pH and moisture readings improves rule-matching accuracy.");
+    }
+
+    const report = {
+      analysisId: history.length + 1,
+      cropCode: crop ? crop.code : req.cropCode,
+      cropName: crop ? crop.name : "Unspecified crop",
+      analyzedAt: new Date().toISOString(),
+      matches,
+      soilAlerts,
+      generalWarnings,
+      disclaimer: DISCLAIMER
+    };
+
+    return { error: null, report, trace, crop, req };
+  }
+
+  // DOM helpers
+  const $ = id => document.getElementById(id);
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+  }
+  function parseOptNum(id) {
+    const raw = $(id).value.trim();
+    if (raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // Collect request
+  function readRequest() {
+    const checked = [...document.querySelectorAll("#symptom-list input[type=checkbox]:checked")].map(el => el.value);
+    return {
+      cropCode: $("in-crop").value || null,
+      growthStage: $("in-stage").value,
+      symptomCodes: checked,
+      soilPh: parseOptNum("in-ph"),
+      soilMoisturePct: parseOptNum("in-moisture"),
+      temperatureC: parseOptNum("in-temp"),
+      humidityPct: parseOptNum("in-humidity"),
+      soilTexture: $("in-texture").value,
+      notes: $("in-notes").value.trim() || null
+    };
+  }
+
+  function updateHeaderStats() {
+    $("stat-crops").textContent = `${SEED_CROPS.length} Crops`;
+    $("stat-symptoms").textContent = `${SEED_SYMPTOMS.length} Symptoms`;
+    $("stat-rules").textContent = `${rules.length} Rules (${rules.filter(r => r.active).length} active)`;
+    $("stat-history").textContent = `${history.length} Analyses`;
+    $("tab-rules-count").textContent = rules.length;
+    $("tab-trace-count").textContent = rules.length;
+    $("tab-hist-count").textContent = history.length;
+  }
+
+  function renderCropGauges() {
+    const cropCode = $("in-crop").value;
+    const box = $("crop-gauge-box");
+    const crop = SEED_CROPS.find(c => c.code === cropCode);
+    if (!crop) { box.style.display = "none"; return; }
+    box.style.display = "block";
+    const ph = parseOptNum("in-ph");
+    const temp = parseOptNum("in-temp");
+
+    const phMinPct = (crop.optimalPhMin / 14) * 100;
+    const phWidth = ((crop.optimalPhMax - crop.optimalPhMin) / 14) * 100;
+    const phMarker = ph !== null && ph >= 0 && ph <= 14
+      ? `<div class="gauge-marker ${ph < crop.optimalPhMin || ph > crop.optimalPhMax ? "out" : ""}" style="left:${(ph / 14) * 100}%"></div>` : "";
+
+    const tRange = 60 - (-30);
+    const tMinPct = ((crop.optimalTempMinC + 30) / tRange) * 100;
+    const tWidth = ((crop.optimalTempMaxC - crop.optimalTempMinC) / tRange) * 100;
+    const tMarker = temp !== null && temp >= -30 && temp <= 60
+      ? `<div class="gauge-marker ${temp < crop.optimalTempMinC || temp > crop.optimalTempMaxC ? "out" : ""}" style="left:${((temp + 30) / tRange) * 100}%"></div>` : "";
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;"><strong>${esc(crop.name)}</strong><span class="subtle">${esc(crop.waterNeeds)} water</span></div>
+      <div style="margin-top:5px;">pH optimal: <b>${crop.optimalPhMin}–${crop.optimalPhMax}</b> ${ph !== null ? `(current: <b>${ph}</b>)` : ""}</div>
+      <div class="gauge-track"><div class="gauge-optimal" style="left:${phMinPct}%;width:${phWidth}%"></div>${phMarker}</div>
+      <div>Temp optimal: <b>${crop.optimalTempMinC}–${crop.optimalTempMaxC}°C</b> ${temp !== null ? `(current: <b>${temp}°C</b>)` : ""}</div>
+      <div class="gauge-track"><div class="gauge-optimal" style="left:${tMinPct}%;width:${tWidth}%"></div>${tMarker}</div>
+    `;
+  }
+
+  function animatePipeline(res, minThreshold, animate) {
+    const steps = document.querySelectorAll(".pipe-step");
+    const activeCount = rules.filter(r => r.active).length;
+    const applicableCount = res.trace.filter(t => t.status !== "INACTIVE" && t.status !== "CROP_FILTERED").length;
+
+    const metas = [
+      `${res.req.symptomCodes.length} sym / ${[res.req.soilPh, res.req.soilMoisturePct, res.req.temperatureC, res.req.humidityPct].filter(x => x !== null).length} val`,
+      res.error ? "FAILED" : "valid ✓",
+      `${applicableCount}/${activeCount} rules`,
+      `${res.trace.filter(t => t.status === "REQUIRED_FAILED").length} gate fail`,
+      `${res.report ? res.report.matches.length : 0} >= ${minThreshold}%`,
+      `${res.report ? res.report.soilAlerts.length : 0} alerts`,
+      `id #${history.length}`
+    ];
+
+    steps.forEach((el, idx) => {
+      el.classList.remove("running", "done", "error");
+      $("p-meta-" + idx).textContent = metas[idx];
+    });
+
+    if (!animate) {
+      steps.forEach((el, idx) => {
+        if (res.error && idx === 1) el.classList.add("error");
+        else if (!res.error) el.classList.add("done");
+      });
+      return;
+    }
+
+    steps.forEach((el, idx) => {
+      setTimeout(() => {
+        steps.forEach(s => s.classList.remove("running"));
+        if (res.error && idx === 1) { el.classList.add("error"); return; }
+        if (res.error && idx > 1) return;
+        el.classList.add("running");
+        setTimeout(() => { el.classList.remove("running"); el.classList.add("done"); }, 95);
+      }, idx * 80);
+    });
+  }
+
+  function executeAnalysis({ persist = false, animate = false } = {}) {
+    const req = readRequest();
+    const minThreshold = Number($("in-threshold").value) || 0;
+    $("selected-sym-count").textContent = `${req.symptomCodes.length} selected`;
+    renderCropGauges();
+
+    const res = runEngine(req, minThreshold);
+    lastAnalysis = res;
+    lastTrace = res.trace;
+
+    if (persist && !res.error && res.report) {
+      const top = res.report.matches[0] || null;
+      history.unshift({
+        id: Date.now(),
+        seqId: history.length + 1,
+        cropCode: res.report.cropCode,
+        cropName: res.report.cropName,
+        growthStage: req.growthStage,
+        symptomCodes: req.symptomCodes.join(","),
+        soilPh: req.soilPh,
+        soilMoisturePct: req.soilMoisturePct,
+        temperatureC: req.temperatureC,
+        humidityPct: req.humidityPct,
+        soilTexture: req.soilTexture,
+        topRuleCode: top ? top.ruleCode : null,
+        topProblemTitle: top ? top.title : null,
+        topConfidenceScore: top ? top.confidenceScore : null,
+        matchCount: res.report.matches.length,
+        analyzedAt: res.report.analyzedAt,
+        rawRequest: req
+      });
+      if (history.length > 200) history = history.slice(0, 200);
+      saveJson(LS_HISTORY, history);
+      updateHeaderStats();
+      renderHistory();
+    }
+
+    animatePipeline(res, minThreshold, animate);
+    renderReport(res);
+    renderTrace();
+    renderJsonInspector(req, res.error ? { status: 400, error: "Bad Request", message: res.error } : res.report);
+  }
+
+  function renderReport(res) {
+    if (res.error) {
+      $("report-heading").textContent = "Analysis Report — Validation Error";
+      $("validation-area").innerHTML = `<div class="err-box">⚠ DomainValidationException: ${esc(res.error)}</div>`;
+      $("report-alerts").innerHTML = "";
+      $("report-matches").innerHTML = `<div class="muted-empty">Adjust inputs or select a quick scenario on the left to evaluate the rule engine.</div>`;
+      $("report-warnings").innerHTML = "";
+      $("report-disclaimer").innerHTML = "";
+      return;
+    }
+
+    const r = res.report;
+    $("report-heading").textContent = `Analysis Report — ${r.cropName} (${r.matches.length} match${r.matches.length === 1 ? "" : "es"})`;
+    $("validation-area").innerHTML = "";
+
+    $("report-alerts").innerHTML = r.soilAlerts.length
+      ? `<div class="alert-box"><strong>Crop Optimal Range Alerts</strong><ul style="margin:5px 0 0;padding-left:18px;">${r.soilAlerts.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>`
+      : "";
+
+    if (!r.matches.length) {
+      $("report-matches").innerHTML = `<div class="muted-empty">No rules reached the minimum threshold. Open <strong>2. Rule Engine Trace</strong> to see why each rule was filtered or scored below threshold.</div>`;
+    } else {
+      $("report-matches").innerHTML = r.matches.map((m, idx) => `
+        <div class="result-card">
+          <div class="result-head">
+            <h3 class="result-title">#${idx + 1} · ${esc(m.title)}</h3>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span class="cat-tag">${esc(m.ruleCode)}</span>
+              <span class="cat-tag">${esc(m.category)}</span>
+              <span class="badge sev-${esc(m.severity)}">${esc(m.severity)}</span>
+            </div>
+          </div>
+          <div class="score-bar-wrap">
+            <div class="score-track"><div class="score-fill ${m.severity === "CRITICAL" ? "high" : ""}" style="width:${Math.min(100, m.confidenceScore)}%"></div></div>
+            <strong style="font-family:var(--mono);font-size:12.5px;">${m.confidenceScore.toFixed(1)}%</strong>
+            <span class="subtle">(${m.matchedConditions}/${m.totalConditions} conditions · weight ${m.matchedWeight}/${m.totalWeight})</span>
+          </div>
+          <div style="font-size:13px;margin-bottom:6px;">${esc(m.summary)}</div>
+          <div class="result-grid">
+            <div class="info-block"><strong>Recommendation</strong>${esc(m.recommendation)}</div>
+            <div class="info-block"><strong>Preventive Measures</strong>${esc(m.preventiveMeasures || "—")}</div>
+          </div>
+          <div class="subtle" style="margin-top:6px;">Reference: <em>${esc(m.referenceSource || "—")}</em></div>
+          <details class="breakdown" ${idx === 0 ? "open" : ""}>
+            <summary>Condition Breakdown (${m.matchedConditions}/${m.totalConditions} matched)</summary>
+            ${m.evaluations.map(ev => `
+              <div class="cond-row ${ev.matched ? "ok" : "miss"}">
+                <strong>${ev.matched ? "[MATCH]" : "[MISS] "}</strong>
+                <span>${esc(ev.description)} ${ev.required ? "<b>(REQUIRED)</b>" : ""}</span>
+                <span>actual: ${esc(ev.actualValue)} · w=${ev.weight}</span>
+              </div>
+            `).join("")}
+          </details>
+        </div>
+      `).join("");
+    }
+
+    $("report-warnings").innerHTML = r.generalWarnings.length
+      ? `<div class="subtle" style="font-style:italic;margin-top:6px;">${r.generalWarnings.map(w => `• ${esc(w)}`).join("<br>")}</div>`
+      : "";
+    $("report-disclaimer").innerHTML = `<div class="disclaimer-box">ℹ ${esc(r.disclaimer)}</div>`;
+  }
+
+  function renderJsonInspector(req, resObj) {
+    $("json-request").textContent = JSON.stringify(req, null, 2);
+    $("json-response").textContent = JSON.stringify(resObj, null, 2);
+  }
+
+  // Render Tab 2: Full Trace
+  function renderTrace() {
+    const counts = { MATCHED:0, BELOW_THRESHOLD:0, REQUIRED_FAILED:0, NO_MATCH:0, CROP_FILTERED:0, INACTIVE:0 };
+    lastTrace.forEach(t => { counts[t.status] = (counts[t.status] || 0) + 1; });
+
+    $("trace-kpis").innerHTML = [
+      ["Total Rules", lastTrace.length],
+      ["MATCHED", counts.MATCHED],
+      ["BELOW_THRESHOLD", counts.BELOW_THRESHOLD],
+      ["REQUIRED_FAILED", counts.REQUIRED_FAILED],
+      ["CROP_FILTERED", counts.CROP_FILTERED],
+      ["INACTIVE", counts.INACTIVE]
+    ].map(([lbl, val]) => `<div class="kpi"><div class="k-val">${val}</div><div class="k-lbl">${lbl}</div></div>`).join("");
+
+    const stFilter = $("trace-filter-status").value;
+    const q = $("trace-search").value.trim().toLowerCase();
+    const order = { MATCHED:0, BELOW_THRESHOLD:1, REQUIRED_FAILED:2, NO_MATCH:3, CROP_FILTERED:4, INACTIVE:5 };
+
+    const rows = lastTrace
+      .filter(t => stFilter === "ALL" || t.status === stFilter)
+      .filter(t => !q || (t.rule.code + " " + t.rule.title).toLowerCase().includes(q))
+      .sort((a, b) => (order[a.status] - order[b.status]) || (b.score - a.score) || a.rule.code.localeCompare(b.rule.code));
+
+    $("trace-tbody").innerHTML = rows.map(t => `
+      <tr>
+        <td><strong class="text-mono">${esc(t.rule.code)}</strong><br><span class="subtle">${esc(t.rule.title)}</span></td>
+        <td><span class="cat-tag">${esc(t.rule.cropCode)}</span></td>
+        <td><span class="cat-tag">${esc(t.rule.category)}</span> <span class="badge sev-${esc(t.rule.severity)}">${esc(t.rule.severity)}</span></td>
+        <td><span class="cat-tag status-${esc(t.status)}">${esc(t.status)}</span></td>
+        <td class="text-mono"><strong>${t.score.toFixed(1)}%</strong></td>
+        <td>
+          <div>${esc(t.reason)}</div>
+          ${t.evaluations.length ? t.evaluations.map(ev => `<div class="subtle text-mono" style="margin-top:2px;color:${ev.matched ? "#175e2f" : "#882a2a"};">${ev.matched ? "✓" : "✗"} ${esc(ev.description)} (actual: ${esc(ev.actualValue)}, w=${ev.weight}${ev.required ? ", REQ" : ""})</div>`).join("") : ""}
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted);">No rules match filter.</td></tr>`;
+  }
+
+  // Render Tab 3: Knowledge Rules CRUD
+  function renderRulesTable() {
+    const cat = $("rules-cat-filter").value;
+    const crop = $("rules-crop-filter").value;
+    const activeOnly = $("rules-active-only").checked;
+    const q = $("rules-search").value.trim().toLowerCase();
+
+    const filtered = rules.filter(r => {
+      if (cat !== "ALL" && r.category !== cat) return false;
+      if (crop && !appliesToCrop(r, crop)) return false;
+      if (activeOnly && !r.active) return false;
+      if (q) {
+        const hay = [r.code, r.title, r.summary, ...(r.conditions || []).map(c => c.expectedValue)].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => a.code.localeCompare(b.code));
+
+    $("rules-tbody").innerHTML = filtered.map(r => `
+      <tr class="${r.code === selectedRuleCode ? "selected" : ""}" data-code="${esc(r.code)}" style="cursor:pointer;">
+        <td class="text-mono"><strong>${esc(r.code)}</strong></td>
+        <td>${esc(r.title)}</td>
+        <td><span class="cat-tag">${esc(r.category)}</span></td>
+        <td><span class="badge sev-${esc(r.severity)}">${esc(r.severity)}</span></td>
+        <td>${esc(r.cropCode)}</td>
+        <td><span class="cat-tag ${r.active ? "status-MATCHED" : "status-INACTIVE"}">${r.active ? "YES" : "NO"}</span></td>
+        <td class="text-mono">${r.conditions.length}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-sm" data-action="toggle" data-code="${esc(r.code)}">${r.active ? "Disable" : "Enable"}</button>
+          <button class="btn btn-sm btn-danger" data-action="delete" data-code="${esc(r.code)}">Delete</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No matching rules.</td></tr>`;
+
+    renderRuleDetail();
+  }
+
+  function renderRuleDetail() {
+    const panel = $("rule-detail-panel");
+    const r = rules.find(x => x.code === selectedRuleCode);
+    if (!r) { panel.style.display = "none"; return; }
+    panel.style.display = "block";
+    panel.innerHTML = `
+      <strong>${esc(r.title)} [${esc(r.code)}]</strong>
+      <div style="margin:4px 0;">Category: <b>${esc(r.category)}</b> · Severity: <b>${esc(r.severity)}</b> · Crop: <b>${esc(r.cropCode)}</b> · Active: <b>${r.active}</b></div>
+      <div><b>Summary:</b> ${esc(r.summary)}</div>
+      <div><b>Recommendation:</b> ${esc(r.recommendation)}</div>
+      <div><b>Preventive Measures:</b> ${esc(r.preventiveMeasures || "—")}</div>
+      <div><b>Reference:</b> ${esc(r.referenceSource || "—")}</div>
+      <div style="margin-top:6px;"><b>Conditions:</b>
+        <ul style="margin:4px 0 0;padding-left:18px;font-family:var(--mono);font-size:12px;">
+          ${r.conditions.map(c => `<li>${esc(describeCondition(c))} (weight=${c.weight}${c.required ? ", REQUIRED" : ""})</li>`).join("")}
+        </ul>
+      </div>
+    `;
+  }
+
+  // Render Tab 4: Catalog
+  function renderCatalog() {
+    $("crops-grid").innerHTML = SEED_CROPS.map(c => {
+      const ruleCount = rules.filter(r => r.cropCode === c.code).length;
+      return `
+        <div class="crop-card">
+          <h4>${esc(c.name)} <span class="cat-tag" style="float:right;">${esc(c.code)}</span></h4>
+          <div class="sci">${esc(c.scientificName)} · ${esc(c.family)}</div>
+          <div style="font-size:12.5px;margin-bottom:6px;">${esc(c.description)}</div>
+          <div style="font-size:12px;display:flex;flex-wrap:wrap;gap:6px;">
+            <span class="cat-tag">pH ${c.optimalPhMin}–${c.optimalPhMax}</span>
+            <span class="cat-tag">${c.optimalTempMinC}–${c.optimalTempMaxC}°C</span>
+            <span class="cat-tag">Water: ${esc(c.waterNeeds)}</span>
+            <span class="cat-tag">${ruleCount} crop-specific rule${ruleCount === 1 ? "" : "s"}</span>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    renderCatalogSymptoms();
+  }
+
+  function renderCatalogSymptoms() {
+    const q = $("cat-sym-search").value.trim().toLowerCase();
+    const rows = SEED_SYMPTOMS.filter(s => !q || (s.code + " " + s.name + " " + s.partAffected + " " + s.description).toLowerCase().includes(q));
+    $("cat-sym-tbody").innerHTML = rows.map(s => {
+      const usedBy = rules.filter(r => (r.conditions || []).some(c => c.field === "SYMPTOM" && c.expectedValue === s.code)).map(r => r.code);
+      return `
+        <tr>
+          <td class="text-mono"><strong>${esc(s.code)}</strong></td>
+          <td>${esc(s.name)}</td>
+          <td><span class="cat-tag">${esc(s.partAffected)}</span></td>
+          <td>${esc(s.description)}</td>
+          <td class="text-mono" style="font-size:11.5px;">${usedBy.length ? usedBy.map(esc).join(", ") : "<span class='subtle'>none</span>"}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  // Render Tab 5: Architecture
+  function renderArchitecture() {
+    let activeMod = ARCH_MODULES[4]; // highlight domain by default
+    const draw = () => {
+      $("arch-layers").innerHTML = ARCH_MODULES.map((m, idx) => `
+        <div class="layer-node ${m.id === activeMod.id ? "active" : ""}" data-mod="${m.id}">
+          <h4><span>${esc(m.name)}</span><span class="cat-tag">${esc(m.tag)}</span></h4>
+          <p>${esc(m.summary)}</p>
+        </div>
+        ${idx < ARCH_MODULES.length - 1 ? `<div class="arrow-down">↓</div>` : ""}
+      `).join("");
+
+      $("arch-detail-title").textContent = activeMod.name;
+      $("arch-detail-body").innerHTML = `
+        <div style="margin-bottom:8px;"><span class="cat-tag">${esc(activeMod.tag)}</span></div>
+        <p style="margin:0 0 8px;">${esc(activeMod.summary)}</p>
+        <div class="info-block" style="margin-bottom:10px;"><strong>Dependencies</strong><code>${esc(activeMod.deps)}</code></div>
+        <div class="info-block"><strong>Key Source Files</strong>
+          <ul style="margin:5px 0 0;padding-left:18px;font-family:var(--mono);font-size:12px;">
+            ${activeMod.files.map(f => `<li>${esc(f)}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+
+      document.querySelectorAll(".layer-node").forEach(el => {
+        el.onclick = () => {
+          activeMod = ARCH_MODULES.find(x => x.id === el.dataset.mod);
+          draw();
+        };
+      });
+    };
+    draw();
+
+    $("api-tbody").innerHTML = API_ENDPOINTS.map(([method, path, desc]) => `
+      <tr>
+        <td><span class="badge ${method === "GET" ? "sev-LOW" : method === "DELETE" ? "sev-CRITICAL" : method === "POST" ? "sev-HIGH" : "sev-MODERATE"}">${method}</span></td>
+        <td class="text-mono" style="font-size:12px;">${esc(path)}</td>
+        <td>${esc(desc)}</td>
+      </tr>
+    `).join("");
+
+    $("db-schema-list").innerHTML = DB_TABLES.map(t => `
+      <div class="info-block" style="margin-bottom:8px;">
+        <strong>${esc(t.name)} <span style="float:right;font-weight:500;text-transform:none;color:var(--muted);">${esc(t.note)}</span></strong>
+        <code style="font-size:11.5px;">${esc(t.cols)}</code>
+      </div>
+    `).join("");
+  }
+
+  // Render Tab 6: History
+  function renderHistory() {
+    const box = $("history-container");
+    if (!history.length) {
+      box.innerHTML = `<div class="muted-empty">No persisted analyses yet. Run an analysis in Tab 1 (or click <strong>Log to History</strong>) to record it here.</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Timestamp</th><th>Crop</th><th>Symptoms</th><th>Readings</th><th>Top Match</th><th>Score</th><th>Matches</th><th>Action</th></tr></thead>
+          <tbody>
+            ${history.map((h, i) => `
+              <tr>
+                <td class="text-mono">${history.length - i}</td>
+                <td style="white-space:nowrap;font-size:11.5px;">${esc(new Date(h.analyzedAt).toLocaleString())}</td>
+                <td>${esc(h.cropName || "Any")}</td>
+                <td class="text-mono" style="font-size:11px;max-width:210px;">${esc(h.symptomCodes || "—")}</td>
+                <td class="text-mono" style="font-size:11px;">
+                  ${h.soilPh !== null ? `pH:${h.soilPh} ` : ""}${h.soilMoisturePct !== null ? `M:${h.soilMoisturePct}% ` : ""}${h.temperatureC !== null ? `T:${h.temperatureC}°C ` : ""}${h.humidityPct !== null ? `H:${h.humidityPct}%` : ""}
+                </td>
+                <td>${esc(h.topProblemTitle || "No match")}</td>
+                <td class="text-mono">${h.topConfidenceScore !== null ? h.topConfidenceScore.toFixed(1) + "%" : "—"}</td>
+                <td class="text-mono">${h.matchCount}</td>
+                <td><button class="btn btn-sm" data-reload="${i}">Load</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+    box.querySelectorAll("[data-reload]").forEach(btn => {
+      btn.onclick = () => {
+        const item = history[Number(btn.dataset.reload)];
+        if (item && item.rawRequest) {
+          applyScenario({
+            crop: item.rawRequest.cropCode || "",
+            stage: item.rawRequest.growthStage || "ANY",
+            texture: item.rawRequest.soilTexture || "ANY",
+            ph: item.rawRequest.soilPh,
+            moisture: item.rawRequest.soilMoisturePct,
+            temp: item.rawRequest.temperatureC,
+            humidity: item.rawRequest.humidityPct,
+            symptoms: item.rawRequest.symptomCodes || [],
+            notes: item.rawRequest.notes || ""
+          });
+          switchTab("analyzer");
+        }
+      };
+    });
+  }
+
+  // Modal condition builder
+  function addConditionRow(c = { field:"SYMPTOM", operator:"PRESENT", expectedValue:"", expectedMaxValue:"", weight:100, required:false }) {
+    const row = document.createElement("div");
+    row.className = "cond-builder-row";
+    row.innerHTML = `
+      <select class="c-field">
+        ${["SYMPTOM","SOIL_PH","SOIL_MOISTURE_PCT","TEMPERATURE_C","HUMIDITY_PCT","SOIL_TEXTURE","GROWTH_STAGE"].map(f => `<option value="${f}" ${c.field === f ? "selected" : ""}>${f}</option>`).join("")}
+      </select>
+      <select class="c-op">
+        ${["PRESENT","EQ","LT","LTE","GT","GTE","BETWEEN"].map(o => `<option value="${o}" ${c.operator === o ? "selected" : ""}>${o}</option>`).join("")}
+      </select>
+      <input type="text" class="c-val" placeholder="Value" value="${esc(c.expectedValue)}">
+      <input type="text" class="c-max" placeholder="Max" value="${esc(c.expectedMaxValue || "")}">
+      <input type="number" class="c-w" min="1" value="${c.weight}">
+      <label style="font-size:11.5px;display:flex;align-items:center;gap:3px;white-space:nowrap;"><input type="checkbox" class="c-req" ${c.required ? "checked" : ""}> Req</label>
+      <button type="button" class="btn btn-sm btn-danger c-del">✕</button>
+    `;
+    row.querySelector(".c-del").onclick = () => row.remove();
+    $("m-conditions").appendChild(row);
+  }
+
+  // Scenario loader
+  function applyScenario(s) {
+    $("in-crop").value = s.crop ?? "";
+    $("in-stage").value = s.stage ?? "ANY";
+    $("in-texture").value = s.texture ?? "ANY";
+    $("in-ph").value = s.ph ?? "";
+    if (s.ph !== null && s.ph !== undefined) $("rg-ph").value = s.ph;
+    $("in-moisture").value = s.moisture ?? "";
+    if (s.moisture !== null && s.moisture !== undefined) $("rg-moisture").value = s.moisture;
+    $("in-temp").value = s.temp ?? "";
+    if (s.temp !== null && s.temp !== undefined) $("rg-temp").value = s.temp;
+    $("in-humidity").value = s.humidity ?? "";
+    if (s.humidity !== null && s.humidity !== undefined) $("rg-humidity").value = s.humidity;
+    $("in-notes").value = s.notes ?? "";
+    const set = new Set(s.symptoms || []);
+    document.querySelectorAll("#symptom-list input[type=checkbox]").forEach(cb => { cb.checked = set.has(cb.value); });
+    executeAnalysis({ animate: true });
+  }
+
+  function renderSymptomCheckboxes(filter = "") {
+    const prev = new Set([...document.querySelectorAll("#symptom-list input[type=checkbox]:checked")].map(el => el.value));
+    const q = filter.trim().toLowerCase();
+    $("symptom-list").innerHTML = SEED_SYMPTOMS
+      .filter(s => !q || (s.name + " " + s.code + " " + s.partAffected).toLowerCase().includes(q))
+      .map(s => `
+        <label class="symptom-item">
+          <input type="checkbox" value="${esc(s.code)}" ${prev.has(s.code) ? "checked" : ""}>
+          <span><strong>${esc(s.name)}</strong><br><span class="subtle text-mono" style="font-size:10.5px;">${esc(s.code)}</span></span>
+          <span class="symptom-part">${esc(s.partAffected)}</span>
+        </label>
+      `).join("") || `<div class="subtle" style="padding:8px;">No matching symptoms.</div>`;
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
+  }
+
+  function downloadFile(name, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Wire up UI
+  function init() {
+    // Crop dropdowns
+    $("in-crop").innerHTML = `<option value="">(Any / Unspecified)</option>` + SEED_CROPS.map(c => `<option value="${esc(c.code)}">${esc(c.name)} (${esc(c.code)})</option>`).join("");
+    $("rules-crop-filter").innerHTML = `<option value="">All Crops</option>` + SEED_CROPS.map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join("");
+
+    // Scenarios
+    $("presets").innerHTML = SCENARIOS.map((s, i) => `<button type="button" class="chip" data-sc="${i}">${esc(s.label)}</button>`).join("");
+    $("presets").querySelectorAll("[data-sc]").forEach(btn => {
+      btn.onclick = () => applyScenario(SCENARIOS[Number(btn.dataset.sc)]);
+    });
+
+    // Symptoms
+    renderSymptomCheckboxes();
+    $("in-symptom-search").addEventListener("input", e => {
+      const checked = new Set([...document.querySelectorAll("#symptom-list input[type=checkbox]:checked")].map(el => el.value));
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll("#symptom-list .symptom-item").forEach(item => {
+        const cb = item.querySelector("input");
+        const hay = item.textContent.toLowerCase();
+        item.style.display = (!q || hay.includes(q) || checked.has(cb.value)) ? "flex" : "none";
+      });
+    });
+    $("symptom-list").addEventListener("change", () => executeAnalysis({ animate: false }));
+
+    // Sync sliders and inputs
+    [["rg-ph","in-ph"],["rg-moisture","in-moisture"],["rg-temp","in-temp"],["rg-humidity","in-humidity"]].forEach(([rg, num]) => {
+      $(rg).addEventListener("input", () => { $(num).value = $(rg).value; executeAnalysis({ animate: false }); });
+      $(num).addEventListener("input", () => { if ($(num).value !== "") $(rg).value = $(num).value; executeAnalysis({ animate: false }); });
+    });
+
+    ["in-crop","in-stage","in-texture","in-threshold","in-notes"].forEach(id => {
+      $(id).addEventListener("input", () => executeAnalysis({ animate: false }));
+      $(id).addEventListener("change", () => executeAnalysis({ animate: false }));
+    });
+
+    $("btn-analyze").onclick = () => executeAnalysis({ persist: true, animate: true });
+    $("btn-save-history").onclick = () => executeAnalysis({ persist: true, animate: false });
+    $("btn-clear-form").onclick = () => {
+      $("in-crop").value = ""; $("in-stage").value = "ANY"; $("in-texture").value = "ANY";
+      ["in-ph","in-moisture","in-temp","in-humidity","in-notes","in-symptom-search"].forEach(id => $(id).value = "");
+      document.querySelectorAll("#symptom-list input[type=checkbox]").forEach(cb => cb.checked = false);
+      document.querySelectorAll("#symptom-list .symptom-item").forEach(item => item.style.display = "flex");
+      executeAnalysis({ animate: false });
+    };
+
+    $("btn-toggle-json").onclick = () => {
+      const el = $("json-inspector");
+      const show = el.style.display === "none";
+      el.style.display = show ? "block" : "none";
+      $("btn-toggle-json").textContent = show ? "Hide REST JSON" : "Show REST JSON";
+    };
+    $("btn-goto-trace").onclick = () => switchTab("trace");
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      b.onclick = () => switchTab(b.dataset.tab);
+    });
+
+    // Trace filters
+    $("trace-filter-status").onchange = renderTrace;
+    $("trace-search").oninput = renderTrace;
+
+    // Rules filters & actions
+    ["rules-cat-filter","rules-crop-filter","rules-active-only"].forEach(id => $(id).onchange = renderRulesTable);
+    $("rules-search").oninput = renderRulesTable;
+    $("rules-tbody").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-action]");
+      if (btn) {
+        e.stopPropagation();
+        const code = btn.dataset.code;
+        if (btn.dataset.action === "toggle") {
+          const r = rules.find(x => x.code === code);
+          if (r) r.active = !r.active;
+        } else if (btn.dataset.action === "delete") {
+          if (!confirm(`Delete rule ${code}?`)) return;
+          rules = rules.filter(x => x.code !== code);
+          if (selectedRuleCode === code) selectedRuleCode = null;
+        }
+        saveJson(LS_RULES, rules);
+        updateHeaderStats();
+        renderRulesTable();
+        renderCatalog();
+        executeAnalysis({ animate: false });
+        return;
+      }
+      const tr = e.target.closest("tr[data-code]");
+      if (tr) {
+        selectedRuleCode = tr.dataset.code;
+        renderRulesTable();
+      }
+    });
+
+    $("btn-reset-rules").onclick = () => {
+      if (!confirm("Reset rules back to the 21 Flyway seed rules?")) return;
+      rules = structuredClone(SEED_RULES);
+      selectedRuleCode = null;
+      saveJson(LS_RULES, rules);
+      updateHeaderStats();
+      renderRulesTable();
+      renderCatalog();
+      executeAnalysis({ animate: false });
+    };
+
+    // Modal
+    const closeModal = () => $("rule-modal").classList.remove("open");
+    $("btn-add-rule").onclick = () => {
+      $("modal-error").innerHTML = "";
+      ["m-code","m-title","m-summary","m-rec","m-prev"].forEach(id => $(id).value = "");
+      $("m-crop").value = "ALL"; $("m-ref").value = "Custom Entry";
+      $("m-conditions").innerHTML = "";
+      addConditionRow();
+      $("rule-modal").classList.add("open");
+    };
+    $("btn-close-modal").onclick = closeModal;
+    $("btn-cancel-modal").onclick = closeModal;
+    $("btn-add-cond").onclick = () => addConditionRow({ field:"SOIL_PH", operator:"LT", expectedValue:"6.0", expectedMaxValue:"", weight:20, required:false });
+
+    $("btn-save-rule").onclick = () => {
+      const code = $("m-code").value.trim().toUpperCase();
+      const title = $("m-title").value.trim();
+      const summary = $("m-summary").value.trim();
+      const rec = $("m-rec").value.trim();
+      const err = msg => { $("modal-error").innerHTML = `<div class="err-box">${esc(msg)}</div>`; };
+
+      if (!code || !title || !summary || !rec) return err("Code, Title, Summary, and Recommendation are required.");
+      if (rules.some(r => r.code.toUpperCase() === code)) return err(`Rule already exists with code: ${code}`);
+
+      const condRows = [...document.querySelectorAll("#m-conditions .cond-builder-row")];
+      if (!condRows.length) return err("At least one condition is required.");
+
+      const conditions = [];
+      for (const row of condRows) {
+        const field = row.querySelector(".c-field").value;
+        const operator = row.querySelector(".c-op").value;
+        const expectedValue = row.querySelector(".c-val").value.trim().toUpperCase();
+        const expectedMaxValue = row.querySelector(".c-max").value.trim() || null;
+        const weight = parseInt(row.querySelector(".c-w").value, 10);
+        const required = row.querySelector(".c-req").checked;
+        if (!expectedValue) return err("Every condition needs an expected value.");
+        if (!Number.isFinite(weight) || weight <= 0) return err("Condition weight must be positive.");
+        if (["SOIL_PH","SOIL_MOISTURE_PCT","TEMPERATURE_C","HUMIDITY_PCT"].includes(field)) {
+          const min = Number(expectedValue);
+          if (!Number.isFinite(min)) return err(`Invalid numeric value for ${field}: ${expectedValue}`);
+          if (operator === "BETWEEN") {
+            if (!expectedMaxValue || !Number.isFinite(Number(expectedMaxValue)) || min > Number(expectedMaxValue)) {
+              return err("BETWEEN condition requires valid max >= min.");
+            }
+          }
+        }
+        conditions.push({ field, operator, expectedValue, expectedMaxValue, required, weight });
+      }
+
+      rules.push({
+        code, title, category: $("m-cat").value, severity: $("m-sev").value,
+        cropCode: ($("m-crop").value.trim() || "ALL").toUpperCase(),
+        summary, recommendation: rec, preventiveMeasures: $("m-prev").value.trim(),
+        referenceSource: $("m-ref").value.trim() || "Custom Entry", active: true, conditions
+      });
+      saveJson(LS_RULES, rules);
+      selectedRuleCode = code;
+      updateHeaderStats();
+      renderRulesTable();
+      renderCatalog();
+      executeAnalysis({ animate: false });
+      closeModal();
+    };
+
+    // Catalog search
+    $("cat-sym-search").oninput = renderCatalogSymptoms;
+
+    // History exports
+    $("btn-clear-history").onclick = () => {
+      if (!history.length || !confirm("Clear all local simulation history?")) return;
+      history = [];
+      saveJson(LS_HISTORY, history);
+      updateHeaderStats();
+      renderHistory();
+    };
+    $("btn-export-json").onclick = () => downloadFile("agrinexus-history.json", JSON.stringify(history, null, 2), "application/json");
+    $("btn-export-csv").onclick = () => {
+      const header = ["analyzedAt","cropCode","growthStage","symptomCodes","soilPh","soilMoisturePct","temperatureC","humidityPct","topRuleCode","topProblemTitle","topConfidenceScore","matchCount"];
+      const csv = [header.join(",")].concat(history.map(h => header.map(k => `"${String(h[k] ?? "").replace(/"/g,'""')}"`).join(","))).join("\n");
+      downloadFile("agrinexus-history.csv", csv, "text/csv");
+    };
+
+    // Initial render with Tomato Nitrogen Deficiency preloaded
+    updateHeaderStats();
+    renderRulesTable();
+    renderCatalog();
+    renderArchitecture();
+    renderHistory();
+    applyScenario(SCENARIOS[0]);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
